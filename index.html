@@ -500,9 +500,13 @@
             <h1 class="text-xl sm:text-2xl font-black text-white mt-0.5">Economic News &amp; Market Holidays</h1>
             <p class="text-xs text-gray-400 mt-0.5">See exact PKT news times plus which markets are Closed vs Early Close on holidays.</p>
           </div>
-          <div class="flex items-center gap-1.5 rounded-xl border border-white/10 bg-[#090912] p-1">
-            <button id="cal-view-clean" onclick="setCalView('clean')" class="rounded-lg px-3.5 py-1.5 text-xs font-bold accent-btn">Clean Trader View</button>
-            <button id="cal-view-tv" onclick="setCalView('tv')" class="rounded-lg px-3.5 py-1.5 text-xs font-bold text-gray-300 hover:text-white">TV Live Feed</button>
+          <div class="flex flex-wrap items-center gap-2">
+            <span id="news-sync-status" class="rounded-full bg-emerald-500/15 px-3 py-1 text-[10px] font-bold text-emerald-400">Syncing Official News...</span>
+            <button onclick="fetchLiveNews(true)" class="rounded-xl border border-white/15 bg-[#090912] px-3 py-1.5 text-xs font-bold text-gray-200 hover:border-[var(--accent)]">↻ Live News</button>
+            <div class="flex items-center gap-1.5 rounded-xl border border-white/10 bg-[#090912] p-1">
+              <button id="cal-view-clean" onclick="setCalView('clean')" class="rounded-lg px-3.5 py-1.5 text-xs font-bold accent-btn">Clean Trader View</button>
+              <button id="cal-view-tv" onclick="setCalView('tv')" class="rounded-lg px-3.5 py-1.5 text-xs font-bold text-gray-300 hover:text-white">TV Live Feed</button>
+            </div>
           </div>
         </div>
 
@@ -709,7 +713,7 @@
       ETHUSDT: { name: 'Ethereum', tvSymbol: 'BINANCE:ETHUSDT', tvTaSymbol: 'BINANCE:ETHUSDT', binancePair: 'ETHUSDT', price: 1674.66, chg: 11.14, pct: 0.67, low: 1645.00, high: 1698.00, decimals: 2, unit: 'pts', unitMult: 1, contract: 1, history: [] },
       USTEC: { name: 'Nasdaq 100', tvSymbol: 'OANDA:NAS100USD', tvTaSymbol: 'NASDAQ:NDX', yahooSym: 'NQ=F', price: 27440.10, chg: 102.90, pct: 0.38, low: 27280.00, high: 27590.00, decimals: 2, unit: 'pts', unitMult: 1, contract: 1, history: [] },
       US30: { name: 'Dow Jones 30', tvSymbol: 'OANDA:US30USD', tvTaSymbol: 'DJ:DJI', yahooSym: 'YM=F', price: 50966.90, chg: -180.30, pct: -0.35, low: 50820.00, high: 51460.00, decimals: 2, unit: 'pts', unitMult: 1, contract: 1, history: [] },
-      USOIL: { name: 'WTI Crude Oil', tvSymbol: 'OANDA:WTICOUSD', tvTaSymbol: 'TVC:USOIL', yahooSym: 'CL=F', price: 87.66, chg: -0.63, pct: -0.72, low: 86.90, high: 88.40, decimals: 2, unit: 'pips', unitMult: 100, contract: 1000, history: [] },
+      USOIL: { name: 'WTI Crude Oil', tvSymbol: 'OANDA:WTICOUSD', tvTaSymbol: 'AMEX:USO', yahooSym: 'CL=F', price: 87.66, chg: -0.63, pct: -0.72, low: 86.90, high: 88.40, decimals: 2, unit: 'pips', unitMult: 100, contract: 1000, history: [] },
       EURUSD: { name: 'Euro / USD', tvSymbol: 'OANDA:EURUSD', tvTaSymbol: 'FX:EURUSD', yahooSym: 'EURUSD=X', price: 1.08200, chg: -0.00175, pct: -0.16, low: 1.08050, high: 1.08620, decimals: 5, unit: 'pips', unitMult: 10000, contract: 100000, history: [] }
     };
 
@@ -890,6 +894,8 @@
       setInterval(updateClockAndCountdown, 1000);
       fetchAllMarketsLive();
       fetchAllBiasData();
+      fetchLiveNews();
+      setInterval(fetchLiveNews, 30000);
       setInterval(fetchAllMarketsLive, 15000);
       setInterval(fetchAllBiasData, 60000);
       setInterval(fetchBinanceData, 8000);
@@ -1349,12 +1355,158 @@
     function setCalCurr(c) { state.calCurr = c; renderCleanCalendar(); }
     function setCalImp(im) { state.calImp = im; renderCleanCalendar(); }
 
+    function parseNewsNum(str) {
+      if (str === null || str === undefined || str === '-' || str === '') return null;
+      const cleaned = String(str).replace(/[^0-9.-]/g, '');
+      const n = parseFloat(cleaned);
+      return Number.isFinite(n) ? n : null;
+    }
+
+    function evaluateNewsImpact(ev) {
+      const act = parseNewsNum(ev.actual);
+      if (act === null) {
+        const ms = Date.parse(ev.utcIso) - Date.now();
+        return {
+          status: 'UPCOMING',
+          badge: ms < 0 ? 'AWAITING PRINT' : 'UPCOMING',
+          cls: 'bg-white/5 text-gray-400 border-white/15',
+          detail: ev.bias || 'Compare Actual vs Forecast when released'
+        };
+      }
+      const ref = parseNewsNum(ev.fcst) ?? parseNewsNum(ev.prev);
+      if (ref === null) {
+        return {
+          status: 'RELEASED',
+          badge: `ACTUAL: ${ev.actual}`,
+          cls: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
+          detail: ev.bias || 'Data released'
+        };
+      }
+      const isInverse = /unemployment|jobless|claims/i.test(ev.title || '');
+      let verdict = 'NEUTRAL';
+      if (act > ref) verdict = isInverse ? 'NEGATIVE' : 'POSITIVE';
+      else if (act < ref) verdict = isInverse ? 'POSITIVE' : 'NEGATIVE';
+
+      const isUsd = ev.curr === 'USD';
+      if (verdict === 'POSITIVE') {
+        return {
+          status: 'POSITIVE',
+          badge: isUsd ? '● POSITIVE (USD ↑ / Gold ↓)' : `● POSITIVE (${ev.curr} ↑)`,
+          cls: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
+          detail: `Actual (${ev.actual}) beat Forecast (${ev.fcst !== '-' ? ev.fcst : ev.prev}) — Bullish ${ev.curr}${isUsd ? ' / Bearish Gold & Nas' : ''}`
+        };
+      }
+      if (verdict === 'NEGATIVE') {
+        return {
+          status: 'NEGATIVE',
+          badge: isUsd ? '● NEGATIVE (USD ↓ / Gold ↑)' : `● NEGATIVE (${ev.curr} ↓)`,
+          cls: 'bg-red-500/15 text-red-400 border-red-500/30',
+          detail: `Actual (${ev.actual}) missed Forecast (${ev.fcst !== '-' ? ev.fcst : ev.prev}) — Bearish ${ev.curr}${isUsd ? ' / Bullish Gold & Nas' : ''}`
+        };
+      }
+      return {
+        status: 'NEUTRAL',
+        badge: '● NEUTRAL (As Expected)',
+        cls: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+        detail: `Actual (${ev.actual}) matched Forecast (${ev.fcst !== '-' ? ev.fcst : ev.prev}) — Mixed / Range reaction`
+      };
+    }
+
+    async function fetchLiveNews(manual = false) {
+      const statusEl = document.getElementById('news-sync-status');
+      if (statusEl) statusEl.textContent = '↻ Syncing Official News...';
+
+      const urls = [
+        ...(location.protocol.startsWith('http') ? ['/api/news'] : []),
+        'https://nfs.faireconomy.media/ff_calendar_thisweek.json'
+      ];
+
+      let liveEvents = null;
+      let srcName = '';
+      for (const u of urls) {
+        const r = await fetchWithTimeout(u, 4500);
+        if (!r || !r.ok) continue;
+        try {
+          const j = await r.json();
+          if (j && j.ok && Array.isArray(j.events) && j.events.length) {
+            liveEvents = j.events;
+            srcName = j.source || 'Official Calendar';
+            break;
+          }
+          if (Array.isArray(j) && j.length) {
+            liveEvents = j.filter(x => x.impact === 'High' || x.impact === 'Medium').map(x => ({
+              utcIso: x.date,
+              curr: x.country,
+              impact: x.impact === 'High' ? 'HIGH' : 'MED',
+              title: x.title,
+              actual: x.actual || '-',
+              fcst: x.forecast || '-',
+              prev: x.previous || '-'
+            }));
+            srcName = 'ForexFactory Live';
+            break;
+          }
+        } catch (e) {}
+      }
+
+      if (liveEvents && liveEvents.length) {
+        const now = new Date();
+        const todayIso = now.toISOString().slice(0, 10);
+        const tomIso = new Date(now.getTime() + 86400000).toISOString().slice(0, 10);
+        const weekEndMs = now.getTime() + 7 * 86400000;
+
+        const todayEvs = [], tomEvs = [], weekEvs = [], nextEvs = [];
+        liveEvents.forEach(ev => {
+          const dIso = new Date(ev.utcIso).toISOString().slice(0, 10);
+          const ms = Date.parse(ev.utcIso);
+          if (dIso === todayIso) todayEvs.push(ev);
+          else if (dIso === tomIso) tomEvs.push(ev);
+          else if (ms > Date.parse(tomIso + 'T23:59:59Z') && ms <= weekEndMs) weekEvs.push(ev);
+          else if (ms > weekEndMs) nextEvs.push(ev);
+        });
+
+        if (todayEvs.length) CLEAN_NEWS_GROUPS.today = { label: `Today · ${now.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`, events: todayEvs };
+        if (tomEvs.length) CLEAN_NEWS_GROUPS.tomorrow = { label: 'Tomorrow', events: tomEvs };
+        if (weekEvs.length) CLEAN_NEWS_GROUPS.cpi_week = { label: 'This Week', events: weekEvs };
+        if (nextEvs.length) CLEAN_NEWS_GROUPS.fomc_week = { label: 'Next 2 Weeks', events: nextEvs };
+
+        if (!CLEAN_NEWS_GROUPS[state.calGroup]?.events?.length) state.calGroup = 'today';
+
+        // Also update MAJOR US NEWS COUNTDOWN pills dynamically with upcoming USD High-Impact events
+        const upcomingUsdHigh = liveEvents.filter(e => e.curr === 'USD' && e.impact === 'HIGH' && Date.parse(e.utcIso) > Date.now() - 1800000);
+        if (upcomingUsdHigh.length) {
+          NEWS_EVENTS.length = 0;
+          upcomingUsdHigh.slice(0, 4).forEach((e, idx) => {
+            NEWS_EVENTS.push({
+              id: `live-${idx}`,
+              short: e.title.split('(')[0].trim().slice(0, 14),
+              title: e.title,
+              targetIsoUtc: e.utcIso,
+              forecast: e.fcst !== '-' ? e.fcst : e.prev,
+              previous: e.prev
+            });
+          });
+          if (!NEWS_EVENTS.some(x => x.id === state.activeNewsId)) state.activeNewsId = NEWS_EVENTS[0].id;
+          renderNewsEventPills();
+          updateClockAndCountdown();
+        }
+
+        if (statusEl) statusEl.textContent = `● ${srcName} (${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})`;
+        renderTerminalUpcomingStrip();
+        renderCleanCalendar();
+        if (manual) openToast(`Synced ${liveEvents.length} official economic events!`);
+      } else {
+        if (statusEl) statusEl.textContent = '● Offline Schedule (Live Sync on Vercel)';
+        renderCleanCalendar();
+      }
+    }
+
     function renderCleanCalendar() {
       document.getElementById('cal-quick-days').innerHTML = Object.entries(CLEAN_NEWS_GROUPS).map(([k, g]) => `
         <button onclick="setCalGroup('${k}')" class="rounded-xl px-3.5 py-2 text-xs font-extrabold transition ${state.calGroup === k ? 'accent-btn' : 'border border-white/10 bg-[#090912] text-gray-300 hover:text-white'}">${g.label}</button>
       `).join('');
 
-      const currs = ['ALL', 'USD', 'CAD', 'EUR', 'GBP'];
+      const currs = ['ALL', 'USD', 'CAD', 'EUR', 'GBP', 'JPY', 'AUD'];
       document.getElementById('cal-curr-filters').innerHTML = currs.map(c => `
         <button onclick="setCalCurr('${c}')" class="rounded-lg px-2.5 py-1 text-xs font-bold transition ${state.calCurr === c ? 'accent-bg' : 'border border-white/10 bg-[#090912] text-gray-400 hover:text-white'}">${c}</button>
       `).join('');
@@ -1364,7 +1516,7 @@
         <button onclick="setCalImp('${im.k}')" class="rounded-lg px-2.5 py-1 text-xs font-bold transition ${state.calImp === im.k ? 'accent-bg' : 'border border-white/10 bg-[#090912] text-gray-400 hover:text-white'}">${im.l}</button>
       `).join('');
 
-      const events = CLEAN_NEWS_GROUPS[state.calGroup].events.filter(ev =>
+      const events = (CLEAN_NEWS_GROUPS[state.calGroup]?.events || []).filter(ev =>
         (state.calCurr === 'ALL' || ev.curr === state.calCurr) &&
         (state.calImp === 'ALL' || ev.impact === state.calImp)
       );
@@ -1380,6 +1532,8 @@
         const timeStr = tzDate.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
         const dayStr = tzDate.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
         const impClass = ev.impact === 'HIGH' ? 'bg-red-500/15 text-red-400 border-red-500/30' : 'bg-amber-500/15 text-amber-400 border-amber-500/30';
+        const evalRes = evaluateNewsImpact(ev);
+        const actualColor = evalRes.status === 'POSITIVE' ? 'text-emerald-400' : evalRes.status === 'NEGATIVE' ? 'text-red-400' : 'text-white';
 
         return `
           <div class="tab-animate sub-panel p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:border-[var(--accent)]">
@@ -1389,13 +1543,15 @@
                 <span class="text-[11px] text-gray-400">(${dayStr})</span>
                 <span class="rounded bg-white/10 px-2 py-0.5 text-[10px] font-extrabold text-white">${ev.curr}</span>
                 <span class="rounded border px-2 py-0.5 text-[9px] font-extrabold ${impClass}">${ev.impact} IMPACT</span>
+                <span class="rounded border px-2 py-0.5 text-[9px] font-extrabold ${evalRes.cls}">${evalRes.badge}</span>
               </div>
               <div class="text-sm sm:text-base font-extrabold text-white">${ev.title}</div>
-              <div class="text-[11px] text-gray-400">${ev.bias}</div>
+              <div class="text-[11px] text-gray-300">${evalRes.detail}</div>
             </div>
             <div class="flex items-center gap-4 font-mono-num text-xs shrink-0 border-t sm:border-t-0 border-white/10 pt-2 sm:pt-0">
-              <div><span class="block text-[9px] text-gray-500 uppercase">Forecast</span><strong class="text-white">${ev.fcst}</strong></div>
-              <div><span class="block text-[9px] text-gray-500 uppercase">Previous</span><strong class="text-gray-300">${ev.prev}</strong></div>
+              <div><span class="block text-[9px] text-gray-500 uppercase">Actual</span><strong class="${actualColor}">${ev.actual || '-'}</strong></div>
+              <div><span class="block text-[9px] text-gray-500 uppercase">Forecast</span><strong class="text-white">${ev.fcst || '-'}</strong></div>
+              <div><span class="block text-[9px] text-gray-500 uppercase">Previous</span><strong class="text-gray-300">${ev.prev || '-'}</strong></div>
             </div>
           </div>
         `;
