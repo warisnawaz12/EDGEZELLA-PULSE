@@ -52,6 +52,8 @@
       color: #f3f4f6;
       overflow-x: hidden;
       -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      text-rendering: optimizeLegibility;
     }
 
     #starfield-canvas {
@@ -107,15 +109,15 @@
     .accent-btn:active { transform: translateY(0) scale(0.98); }
 
     .glass-card {
-      background: var(--bg-surface);
-      border: 1px solid var(--border-subtle);
+      background: rgba(10, 10, 19, 0.96);
+      border: 1px solid rgba(255, 255, 255, 0.13);
       border-radius: 20px;
-      backdrop-filter: blur(18px);
-      transition: border-color 0.28s ease, box-shadow 0.28s ease;
+      box-shadow: 0 18px 44px -14px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      transition: border-color 0.28s ease, box-shadow 0.28s ease, transform 0.25s ease;
     }
     .glass-card:hover {
-      border-color: rgba(var(--accent-rgb), 0.5);
-      box-shadow: 0 14px 36px -14px rgba(var(--accent-rgb), 0.28);
+      border-color: rgba(var(--accent-rgb), 0.58);
+      box-shadow: 0 20px 48px -12px rgba(var(--accent-rgb), 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.12);
     }
 
     .sub-panel {
@@ -907,12 +909,16 @@
       const ctx = canvas.getContext('2d');
       let stars = [];
       function resize() {
-        canvas.width = window.innerWidth;
-        canvas.height = window.innerHeight;
+        const dpr = Math.min(window.devicePixelRatio || 1, 3);
+        canvas.width = Math.floor(window.innerWidth * dpr);
+        canvas.height = Math.floor(window.innerHeight * dpr);
+        canvas.style.width = window.innerWidth + 'px';
+        canvas.style.height = window.innerHeight + 'px';
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         stars = Array.from({ length: 90 }, () => ({
-          x: Math.random() * canvas.width,
-          y: Math.random() * canvas.height,
-          r: Math.random() * 1.4 + 0.3,
+          x: Math.random() * window.innerWidth,
+          y: Math.random() * window.innerHeight,
+          r: Math.random() * 1.35 + 0.35,
           vy: -(Math.random() * 0.24 + 0.05),
           alpha: Math.random() * 0.65 + 0.2,
           twinkle: Math.random() * 0.02 + 0.005
@@ -921,12 +927,15 @@
       resize();
       window.addEventListener('resize', resize);
       function draw() {
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.restore();
         for (const s of stars) {
           s.y += s.vy;
           s.alpha += s.twinkle;
           if (s.alpha > 0.9 || s.alpha < 0.15) s.twinkle *= -1;
-          if (s.y < 0) { s.y = canvas.height; s.x = Math.random() * canvas.width; }
+          if (s.y < 0) { s.y = window.innerHeight; s.x = Math.random() * window.innerWidth; }
           ctx.beginPath();
           ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
           ctx.fillStyle = `rgba(255, 255, 255, ${s.alpha})`;
@@ -1023,16 +1032,17 @@
     async function fetchYahooHistory(yahooSym) {
       const target = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(yahooSym)}?range=1mo&interval=1d`;
       const urls = [
+        ...(location.protocol.startsWith('http') ? [`/api/candles?symbol=${encodeURIComponent(yahooSym)}&interval=1d&range=1mo`] : []),
         `https://corsproxy.io/?${encodeURIComponent(target)}`,
         `https://api.allorigins.win/raw?url=${encodeURIComponent(target)}`
       ];
-      for (const u of urls) {
-        const r = await fetchWithTimeout(u, 3500);
-        if (!r || !r.ok) continue;
-        try {
+      try {
+        return await Promise.any(urls.map(async u => {
+          const r = await fetchWithTimeout(u, 4500);
+          if (!r || !r.ok) throw new Error('bad');
           const j = await r.json();
           const res = j?.chart?.result?.[0];
-          if (!res) continue;
+          if (!res) throw new Error('empty');
           const meta = res.meta || {};
           const ts = res.timestamp || [];
           const q = res.indicators?.quote?.[0] || {};
@@ -1062,9 +1072,8 @@
             high: meta.regularMarketDayHigh ?? (todayDay ? todayDay.high : livePrice),
             history: days.slice().reverse()
           };
-        } catch (e) {}
-      }
-      return null;
+        }));
+      } catch (e) { return null; }
     }
 
     async function fetchFrankfurterEurUsd() {
@@ -1137,7 +1146,13 @@
         })(),
         ...Object.entries(SYMBOLS).map(async ([sym, info]) => {
           if (!info.yahooSym) return;
-          const data = await fetchYahooHistory(info.yahooSym);
+          let data = await fetchYahooHistory(info.yahooSym);
+          if ((!data || data.price == null) && sym === 'XAUUSD') {
+            const gHist = await fetchBinanceDailyHistory('PAXGUSDT');
+            if (gHist && gHist.length) {
+              data = { price: gHist[0].close, chg: gHist[0].chg, pct: gHist[0].pct, low: gHist[0].low, high: gHist[0].high, history: gHist };
+            }
+          }
           if (data && data.price != null) {
             info.price = Number(data.price.toFixed(info.decimals));
             info.chg = Number(data.chg.toFixed(info.decimals));
@@ -1214,7 +1229,7 @@
         }
       }
 
-      // Past Days list
+      // Stylish Animated Past Days list
       const histEl = document.getElementById('move-history-list');
       if (histEl && d.history && d.history.length) {
         histEl.innerHTML = d.history.slice(0, 8).map(day => {
@@ -1224,14 +1239,17 @@
           const rng = ((day.high - day.low) * (d.decimals >= 4 ? d.unitMult : 1)).toFixed(d.decimals >= 4 ? 1 : d.decimals);
           const active = day.iso === selectedHistDate;
           return `
-            <div onclick="selectHistoryDate('${day.iso}')" class="sub-panel cursor-pointer px-3 py-2 flex items-center justify-between text-xs ${active ? 'accent-border' : ''}">
+            <div onclick="selectHistoryDate('${day.iso}')" class="sub-panel cursor-pointer px-3 py-2.5 flex items-center justify-between text-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--accent)] ${active ? 'accent-border bg-[var(--accent-soft)]' : ''}">
               <div>
-                <div class="font-bold text-white">${day.dateStr} <span class="text-[10px] text-gray-400">(${day.iso})</span></div>
-                <div class="font-mono-num text-[10px] text-gray-400">Range: ${d.decimals >= 4 ? rng + ' pips' : '$' + rng}</div>
+                <div class="flex items-center gap-1.5">
+                  <span class="font-bold text-white">${day.dateStr}</span>
+                  <span class="rounded px-1.5 py-0.5 text-[9px] font-bold ${up ? 'bg-emerald-500/15 text-emerald-400' : 'bg-red-500/15 text-red-400'}">${up ? '▲ UP' : '▼ DOWN'}</span>
+                </div>
+                <div class="font-mono-num text-[10px] text-gray-400 mt-0.5">Range: ${d.decimals >= 4 ? rng + ' pips' : '$' + rng} · Close: ${day.close.toFixed(d.decimals)}</div>
               </div>
               <div class="text-right font-mono-num">
                 <div class="font-extrabold ${up ? 'text-emerald-400' : 'text-red-400'}">${s}${pMoved} ${d.unit}</div>
-                <div class="text-[10px] text-gray-400">${s}${day.pct.toFixed(2)}%</div>
+                <div class="text-[10px] font-semibold ${up ? 'text-emerald-300/80' : 'text-red-300/80'}">${s}${day.pct.toFixed(2)}%</div>
               </div>
             </div>
           `;
@@ -1240,6 +1258,30 @@
     }
 
     // ==================== AUTO HOLIDAY DETECTOR (CLOSED vs EARLY CLOSE BREAKDOWN) ====================
+    function localizeHolidayText(txt) {
+      if (!txt) return txt;
+      const offset = TZ_OFFSETS[state.tz].offsetHours;
+      const fmtOffset = (hr24, min, srcOffset) => {
+        const utcMin = hr24 * 60 + min - srcOffset * 60;
+        const userMin = ((utcMin + offset * 60) % 1440 + 1440) % 1440;
+        const h = Math.floor(userMin / 60);
+        const m = Math.round(userMin % 60);
+        const ampm = h >= 12 ? 'PM' : 'AM';
+        return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${ampm} ${state.tz}`;
+      };
+      return txt
+        .replace(/(\d{1,2}):(\d{2})\s*(AM|PM)\s*EST/gi, (_, hh, mm, ap) => {
+          let h = parseInt(hh, 10) % 12;
+          if (ap.toUpperCase() === 'PM') h += 12;
+          return fmtOffset(h, parseInt(mm, 10), -5);
+        })
+        .replace(/(\d{1,2}):(\d{2})\s*(AM|PM)\s*GMT/gi, (_, hh, mm, ap) => {
+          let h = parseInt(hh, 10) % 12;
+          if (ap.toUpperCase() === 'PM') h += 12;
+          return fmtOffset(h, parseInt(mm, 10), 0);
+        });
+    }
+
     function renderHolidayAlerts() {
       const now = new Date();
       const tzDate = getTzDate(now, state.tz);
@@ -1257,8 +1299,8 @@
               <span class="rounded-full bg-red-500/20 px-2 py-0.5 text-[10px] font-extrabold text-red-300">${todayHoliday.status}</span>
             </div>
             <div class="mt-1.5 text-base font-black text-white">${todayHoliday.name}</div>
-            <div class="mt-1 text-[11px] text-red-300"><strong>Closed:</strong> ${todayHoliday.closedMarkets}</div>
-            <div class="mt-0.5 text-[11px] text-amber-300"><strong>Early Close:</strong> ${todayHoliday.earlyCloseMarkets}</div>
+            <div class="mt-1 text-[11px] text-red-300"><strong>Closed:</strong> ${localizeHolidayText(todayHoliday.closedMarkets)}</div>
+            <div class="mt-0.5 text-[11px] text-amber-300"><strong>Early Close:</strong> ${localizeHolidayText(todayHoliday.earlyCloseMarkets)}</div>
           </div>
           <div class="mt-2 text-[10px] text-emerald-300"><strong>Open:</strong> ${todayHoliday.openMarkets}</div>
         `;
@@ -1272,7 +1314,7 @@
             </div>
             <div class="mt-2 text-xs text-gray-400">Next Holiday in <strong class="accent-text">${diffDays} days</strong>:</div>
             <div class="text-sm font-extrabold text-white mt-0.5">${nextHoliday.name} (${nextHoliday.date})</div>
-            <div class="mt-1 text-[10px] text-amber-300 truncate"><strong>Early/Closed:</strong> ${nextHoliday.earlyCloseMarkets}</div>
+            <div class="mt-1 text-[10px] text-amber-300 truncate"><strong>Early/Closed:</strong> ${localizeHolidayText(nextHoliday.earlyCloseMarkets)}</div>
           </div>
           <div class="mt-2 flex items-center justify-between text-[10px]">
             <span class="text-emerald-300 truncate">Open: Crypto 24/7</span>
@@ -1291,8 +1333,8 @@
               <span class="rounded px-2 py-0.5 text-[9px] font-extrabold ${badgeCls}">${h.status}</span>
             </div>
             <div class="text-sm font-extrabold text-white">${h.name}</div>
-            <div class="text-[11px] text-red-300"><strong>Closed:</strong> ${h.closedMarkets}</div>
-            <div class="text-[11px] text-amber-300"><strong>Early Close:</strong> ${h.earlyCloseMarkets}</div>
+            <div class="text-[11px] text-red-300"><strong>Closed:</strong> ${localizeHolidayText(h.closedMarkets)}</div>
+            <div class="text-[11px] text-amber-300"><strong>Early Close:</strong> ${localizeHolidayText(h.earlyCloseMarkets)}</div>
             <div class="text-[11px] text-emerald-300"><strong>Still Open:</strong> ${h.openMarkets}</div>
           </div>
         `;
