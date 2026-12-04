@@ -3,9 +3,30 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>EDGEZELLA PULSE — Live Market Terminal &amp; Economic Calendar</title>
+  <title>EDGEZELLA PULSE — Real-Time Market Terminal, Smart Money Bias &amp; Economic Calendar</title>
   <meta name="google-site-verification" content="14oPs7m0ZkiSDH0g-q2X_qyhH7ARWfw6ZHUDTbWZIWQ" />
-  <meta name="description" content="EDGEZELLA PULSE by Waris Nawaz (ASSASSIN TRADER) — Real-time XAUUSD, BTCUSDT, ETHUSDT, USTEC, US30, USOIL &amp; EURUSD charts, Day's Move tracker, US News countdown, Market Holidays &amp; Lot Size Calculator." />
+  <meta name="description" content="EDGEZELLA PULSE by Waris Nawaz (ASSASSIN TRADER) — Live Smart Money Market Bias (BOS, CHoCH &amp; Liquidity Sweeps), real-time Gold, Nasdaq, US30, Oil, EURUSD &amp; Crypto charts, PKT Economic Calendar &amp; Lot Size Calculator." />
+  <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+  <meta property="og:site_name" content="EDGEZELLA PULSE" />
+  <meta property="og:image" content="https://edge-pulse-chi.vercel.app/icon-192.png" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    "name": "EDGEZELLA PULSE",
+    "alternateName": ["EdgePulse", "EdgeZella Pulse"],
+    "url": "https://edge-pulse-chi.vercel.app/",
+    "publisher": {
+      "@type": "Organization",
+      "name": "EDGEZELLA PULSE",
+      "logo": {
+        "@type": "ImageObject",
+        "url": "https://edge-pulse-chi.vercel.app/icon-192.png"
+      }
+    }
+  }
+  </script>
   <meta name="keywords" content="EDGEZELLA PULSE, EdgePulse, EdgeZella, Assassin Trader, XAUUSD live, Forex terminal, Economic Calendar, Lot Size Calculator" />
   <meta name="author" content="Waris Nawaz (ASSASSIN TRADER)" />
   <meta name="robots" content="index, follow" />
@@ -513,6 +534,22 @@
         </div>
 
         <div id="cal-clean-panel" class="mt-4 space-y-5">
+          <!-- Pro Monthly Economic News Calendar (Dec 2026 / Jan 2027 / Feb 2027) -->
+          <div id="cal-monthly-box" class="sub-panel p-4 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <button onclick="shiftNewsMonth(-1)" class="rounded-lg border border-white/15 bg-[#090912] px-2.5 py-1 text-xs font-bold text-gray-300 hover:border-[var(--accent)]">◀</button>
+                <span id="cal-month-title" class="text-sm sm:text-base font-black text-white min-w-[140px] text-center">December 2026</span>
+                <button onclick="shiftNewsMonth(1)" class="rounded-lg border border-white/15 bg-[#090912] px-2.5 py-1 text-xs font-bold text-gray-300 hover:border-[var(--accent)]">▶</button>
+              </div>
+              <div id="cal-rolling-months" class="flex flex-wrap items-center gap-1.5"></div>
+            </div>
+            <div class="grid grid-cols-7 gap-1.5 text-center text-[10px] font-extrabold uppercase tracking-wider text-gray-400">
+              <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
+            </div>
+            <div id="cal-month-grid" class="grid grid-cols-7 gap-1.5"></div>
+          </div>
+
           <div id="cal-quick-days" class="flex flex-wrap gap-2"></div>
 
           <div class="flex flex-wrap items-center justify-between gap-3">
@@ -779,7 +816,7 @@
 
     const CLEAN_NEWS_GROUPS = {
       today: {
-        label: 'Today · Dec 3',
+        label: 'Dec 3',
         events: [
           { utcIso: '2026-12-03T13:30:00Z', curr: 'USD', impact: 'HIGH', title: 'Unemployment Claims', fcst: '218K', prev: '213K', bias: 'Lower claims = USD ↑ / Gold ↓' },
           { utcIso: '2026-12-03T13:30:00Z', curr: 'USD', impact: 'MED', title: 'Trade Balance', fcst: '-74.2B', prev: '-73.8B', bias: 'Smaller deficit supports USD' },
@@ -787,7 +824,7 @@
         ]
       },
       tomorrow: {
-        label: 'Fri Dec 4 (NFP)',
+        label: 'Dec 4 (NFP)',
         events: [
           { utcIso: '2026-12-04T13:30:00Z', curr: 'CAD', impact: 'HIGH', title: 'Employment Change', fcst: '25.4K', prev: '14.5K', bias: 'Strong jobs = CAD ↑' },
           { utcIso: '2026-12-04T13:30:00Z', curr: 'CAD', impact: 'HIGH', title: 'Unemployment Rate', fcst: '6.6%', prev: '6.5%', bias: 'Lower rate = CAD ↑' },
@@ -899,7 +936,7 @@
       fetchLiveNews();
       setInterval(fetchLiveNews, 30000);
       setInterval(fetchAllMarketsLive, 15000);
-      setInterval(fetchAllBiasData, 60000);
+      setInterval(fetchAllBiasData, 15000);
       setInterval(fetchBinanceData, 8000);
       setInterval(() => { renderHolidayAlerts(); renderTerminalUpcomingStrip(); renderSessions(); }, 60000);
     });
@@ -1146,7 +1183,7 @@
         })(),
         ...Object.entries(SYMBOLS).map(async ([sym, info]) => {
           if (!info.yahooSym) return;
-          let data = await fetchYahooHistory(info.yahooSym);
+          let data = sym === 'XAUUSD' ? (await fetchYahooHistory('XAUUSD=X') || await fetchYahooHistory(info.yahooSym)) : await fetchYahooHistory(info.yahooSym);
           if ((!data || data.price == null) && sym === 'XAUUSD') {
             const gHist = await fetchBinanceDailyHistory('PAXGUSDT');
             if (gHist && gHist.length) {
@@ -1258,6 +1295,55 @@
     }
 
     // ==================== AUTO HOLIDAY DETECTOR (CLOSED vs EARLY CLOSE BREAKDOWN) ====================
+    function nthWeekdayOfMonth(year, month, weekday, n) {
+      const first = new Date(Date.UTC(year, month, 1)).getUTCDay();
+      const day = 1 + ((weekday - first + 7) % 7) + (n - 1) * 7;
+      return `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    }
+    function lastWeekdayOfMonth(year, month, weekday) {
+      const lastDate = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+      const lastDay = new Date(Date.UTC(year, month, lastDate)).getUTCDay();
+      const day = lastDate - ((lastDay - weekday + 7) % 7);
+      return `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    }
+    function easterSundayUtc(year) {
+      const a = year % 19, b = Math.floor(year / 100), c = year % 100;
+      const d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25);
+      const g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30;
+      const i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7;
+      const m = Math.floor((a + 11 * h + 22 * l) / 451);
+      const month = Math.floor((h + l - 7 * m + 114) / 31) - 1;
+      const day = ((h + l - 7 * m + 114) % 31) + 1;
+      return new Date(Date.UTC(year, month, day));
+    }
+    function generateYearHolidays(year) {
+      const gf = new Date(easterSundayUtc(year).getTime() - 2 * 86400000).toISOString().slice(0, 10);
+      return [
+        { date: `${year}-01-01`, name: "New Year's Day", status: 'CLOSED', closedMarkets: 'NYSE, Nasdaq, US/EU/UK Banks, COMEX Gold, Oil, Forex', earlyCloseMarkets: 'None (Full Closure)', openMarkets: 'Crypto (Binance BTC/ETH 24/7)' },
+        { date: nthWeekdayOfMonth(year, 0, 1, 3), name: 'MLK Jr. Day', status: 'CLOSED', closedMarkets: 'NYSE, Nasdaq, US Banks (USD)', earlyCloseMarkets: 'COMEX Gold & Oil (Early Halt 2:30 PM EST)', openMarkets: 'London/Asian FX · Crypto 24/7' },
+        { date: nthWeekdayOfMonth(year, 1, 1, 3), name: "Presidents' Day", status: 'CLOSED', closedMarkets: 'NYSE, Nasdaq, US Banks (USD)', earlyCloseMarkets: 'COMEX Gold & Oil (Early Halt 2:30 PM EST)', openMarkets: 'London/Asian FX · Crypto 24/7' },
+        { date: gf, name: 'Good Friday', status: 'CLOSED', closedMarkets: 'NYSE, Nasdaq, London LSE, EU Banks, COMEX Gold, Oil', earlyCloseMarkets: 'None (Full Closure)', openMarkets: 'Crypto 24/7 · Thin Asian FX' },
+        { date: lastWeekdayOfMonth(year, 4, 1), name: 'Memorial Day', status: 'CLOSED', closedMarkets: 'NYSE, Nasdaq, US Banks (USD)', earlyCloseMarkets: 'COMEX Gold & Oil (Early Halt 2:30 PM EST)', openMarkets: 'London/Asian FX · Crypto 24/7' },
+        { date: `${year}-06-19`, name: 'Juneteenth', status: 'CLOSED', closedMarkets: 'NYSE, Nasdaq, US Banks (USD)', earlyCloseMarkets: 'COMEX Gold & Oil (Early Halt 2:30 PM EST)', openMarkets: 'London/Asian FX · Crypto 24/7' },
+        { date: `${year}-07-04`, name: 'US Independence Day', status: 'CLOSED', closedMarkets: 'NYSE, Nasdaq, US Banks, COMEX Gold, Oil', earlyCloseMarkets: 'None (Full Closure)', openMarkets: 'London/Asian FX · Crypto 24/7' },
+        { date: nthWeekdayOfMonth(year, 8, 1, 1), name: 'Labor Day', status: 'CLOSED', closedMarkets: 'NYSE, Nasdaq, US Banks (USD)', earlyCloseMarkets: 'COMEX Gold & Oil (Early Halt 2:30 PM EST)', openMarkets: 'London/Asian FX · Crypto 24/7' },
+        { date: nthWeekdayOfMonth(year, 10, 4, 4), name: 'Thanksgiving Day', status: 'CLOSED', closedMarkets: 'NYSE, Nasdaq, US Banks (USD)', earlyCloseMarkets: 'COMEX Gold & Oil (Early Halt 2:30 PM EST)', openMarkets: 'London/Asian FX · Crypto 24/7' },
+        { date: `${year}-12-24`, name: 'Christmas Eve', status: 'EARLY CLOSE', closedMarkets: 'US Bond Market (Early 2:00 PM EST)', earlyCloseMarkets: 'NYSE, Nasdaq (1:00 PM EST) · COMEX Gold (1:30 PM EST)', openMarkets: 'Crypto 24/7 · Thin Asian/London FX' },
+        { date: `${year}-12-25`, name: 'Christmas Day', status: 'CLOSED', closedMarkets: 'NYSE, Nasdaq, US/EU/UK Banks, COMEX Gold, CME, Forex', earlyCloseMarkets: 'None (Full Closure)', openMarkets: 'Crypto (Binance BTC/ETH 24/7)' },
+        { date: `${year}-12-31`, name: "New Year's Eve", status: 'EARLY CLOSE', closedMarkets: 'German/Japanese Banks (Closed)', earlyCloseMarkets: 'US Bonds (2:00 PM EST) · London LSE (12:30 PM GMT)', openMarkets: 'NYSE/Nasdaq Normal · Crypto 24/7' }
+      ];
+    }
+    (function populateRollingHolidays() {
+      const yNow = new Date().getFullYear();
+      const all = [...generateYearHolidays(yNow), ...generateYearHolidays(yNow + 1), ...generateYearHolidays(yNow + 2)];
+      const todayIso = new Date().toISOString().slice(0, 10);
+      const upcoming = all.filter(h => h.date >= todayIso).sort((a, b) => a.date.localeCompare(b.date));
+      if (upcoming.length) {
+        MARKET_HOLIDAYS.length = 0;
+        upcoming.slice(0, 12).forEach(h => MARKET_HOLIDAYS.push(h));
+      }
+    })();
+
     function localizeHolidayText(txt) {
       if (!txt) return txt;
       const offset = TZ_OFFSETS[state.tz].offsetHours;
@@ -1393,7 +1479,79 @@
       if (view === 'tv') mountLiveCalendar();
     }
 
-    function setCalGroup(g) { state.calGroup = g; renderCleanCalendar(); }
+    let ALL_LIVE_EVENTS = [];
+    let calViewYear = new Date().getFullYear();
+    let calViewMonth = new Date().getMonth();
+    let selectedCalIso = new Date().toISOString().slice(0, 10);
+    let calMode = 'date'; // 'date' | 'group'
+
+    function getEventIsoInTz(utcIso) {
+      const tzD = getTzDate(new Date(Date.parse(utcIso)), state.tz);
+      return `${tzD.getFullYear()}-${String(tzD.getMonth() + 1).padStart(2, '0')}-${String(tzD.getDate()).padStart(2, '0')}`;
+    }
+
+    function getAllKnownNewsEvents() {
+      if (ALL_LIVE_EVENTS.length) return ALL_LIVE_EVENTS;
+      return [
+        ...CLEAN_NEWS_GROUPS.today.events,
+        ...CLEAN_NEWS_GROUPS.tomorrow.events,
+        ...CLEAN_NEWS_GROUPS.cpi_week.events,
+        ...CLEAN_NEWS_GROUPS.fomc_week.events
+      ];
+    }
+
+    function shiftNewsMonth(delta) {
+      calViewMonth += delta;
+      if (calViewMonth < 0) { calViewMonth = 11; calViewYear--; }
+      if (calViewMonth > 11) { calViewMonth = 0; calViewYear++; }
+      fetchLiveNewsForMonth(calViewYear, calViewMonth);
+      renderCleanCalendar();
+    }
+
+    function jumpNewsMonth(y, m) {
+      calViewYear = y;
+      calViewMonth = m;
+      const firstIso = `${y}-${String(m + 1).padStart(2, '0')}-01`;
+      const nowIso = getTzDate(new Date(), state.tz).toISOString().slice(0, 10);
+      selectedCalIso = nowIso.startsWith(`${y}-${String(m + 1).padStart(2, '0')}`) ? nowIso : firstIso;
+      calMode = 'date';
+      fetchLiveNewsForMonth(y, m);
+      renderCleanCalendar();
+    }
+
+    function jumpNewsToday() {
+      const tzNow = getTzDate(new Date(), state.tz);
+      calViewYear = tzNow.getFullYear();
+      calViewMonth = tzNow.getMonth();
+      selectedCalIso = `${calViewYear}-${String(calViewMonth + 1).padStart(2, '0')}-${String(tzNow.getDate()).padStart(2, '0')}`;
+      calMode = 'date';
+      renderCleanCalendar();
+    }
+
+    function selectNewsCalDate(iso) {
+      selectedCalIso = iso;
+      calMode = 'date';
+      renderCleanCalendar();
+    }
+
+    async function fetchLiveNewsForMonth(y, m) {
+      if (!location.protocol.startsWith('http')) return;
+      const fromIso = new Date(Date.UTC(y, m, 1, 0, 0, 0)).toISOString();
+      const toIso = new Date(Date.UTC(y, m + 1, 0, 23, 59, 59)).toISOString();
+      const r = await fetchWithTimeout(`/api/news?from=${encodeURIComponent(fromIso)}&to=${encodeURIComponent(toIso)}`, 4500);
+      if (!r || !r.ok) return;
+      try {
+        const j = await r.json();
+        if (j && j.ok && Array.isArray(j.events) && j.events.length) {
+          const map = new Map(ALL_LIVE_EVENTS.map(e => [`${e.utcIso}|${e.title}`, e]));
+          j.events.forEach(e => map.set(`${e.utcIso}|${e.title}`, e));
+          ALL_LIVE_EVENTS = Array.from(map.values()).sort((a, b) => new Date(a.utcIso) - new Date(b.utcIso));
+          renderCleanCalendar();
+        }
+      } catch (e) {}
+    }
+
+    function setCalGroup(g) { state.calGroup = g; calMode = 'group'; renderCleanCalendar(); }
     function setCalCurr(c) { state.calCurr = c; renderCleanCalendar(); }
     function setCalImp(im) { state.calImp = im; renderCleanCalendar(); }
 
@@ -1492,30 +1650,32 @@
       }
 
       if (liveEvents && liveEvents.length) {
-        const now = new Date();
-        const todayIso = now.toISOString().slice(0, 10);
-        const tomIso = new Date(now.getTime() + 86400000).toISOString().slice(0, 10);
-        const weekEndMs = now.getTime() + 7 * 86400000;
+        const map = new Map(ALL_LIVE_EVENTS.map(e => [`${e.utcIso}|${e.title}`, e]));
+        liveEvents.forEach(e => map.set(`${e.utcIso}|${e.title}`, e));
+        ALL_LIVE_EVENTS = Array.from(map.values()).sort((a, b) => new Date(a.utcIso) - new Date(b.utcIso));
+
+        const tzNow = getTzDate(new Date(), state.tz);
+        const todayIso = `${tzNow.getFullYear()}-${String(tzNow.getMonth() + 1).padStart(2, '0')}-${String(tzNow.getDate()).padStart(2, '0')}`;
+        const tzTom = new Date(tzNow.getTime() + 86400000);
+        const tomIso = `${tzTom.getFullYear()}-${String(tzTom.getMonth() + 1).padStart(2, '0')}-${String(tzTom.getDate()).padStart(2, '0')}`;
+        const weekEndMs = Date.now() + 7 * 86400000;
 
         const todayEvs = [], tomEvs = [], weekEvs = [], nextEvs = [];
-        liveEvents.forEach(ev => {
-          const dIso = new Date(ev.utcIso).toISOString().slice(0, 10);
+        ALL_LIVE_EVENTS.forEach(ev => {
+          const dIso = getEventIsoInTz(ev.utcIso);
           const ms = Date.parse(ev.utcIso);
           if (dIso === todayIso) todayEvs.push(ev);
           else if (dIso === tomIso) tomEvs.push(ev);
-          else if (ms > Date.parse(tomIso + 'T23:59:59Z') && ms <= weekEndMs) weekEvs.push(ev);
+          else if (ms > Date.now() && ms <= weekEndMs) weekEvs.push(ev);
           else if (ms > weekEndMs) nextEvs.push(ev);
         });
 
-        if (todayEvs.length) CLEAN_NEWS_GROUPS.today = { label: `Today · ${now.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`, events: todayEvs };
-        if (tomEvs.length) CLEAN_NEWS_GROUPS.tomorrow = { label: 'Tomorrow', events: tomEvs };
-        if (weekEvs.length) CLEAN_NEWS_GROUPS.cpi_week = { label: 'This Week', events: weekEvs };
-        if (nextEvs.length) CLEAN_NEWS_GROUPS.fomc_week = { label: 'Next 2 Weeks', events: nextEvs };
+        CLEAN_NEWS_GROUPS.today = { label: `Today · ${tzNow.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`, events: todayEvs };
+        CLEAN_NEWS_GROUPS.tomorrow = { label: `Tomorrow · ${tzTom.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`, events: tomEvs };
+        CLEAN_NEWS_GROUPS.cpi_week = { label: 'This Week', events: weekEvs };
+        CLEAN_NEWS_GROUPS.fomc_week = { label: 'Upcoming Months', events: nextEvs };
 
-        if (!CLEAN_NEWS_GROUPS[state.calGroup]?.events?.length) state.calGroup = 'today';
-
-        // Also update MAJOR US NEWS COUNTDOWN pills dynamically with upcoming USD High-Impact events
-        const upcomingUsdHigh = liveEvents.filter(e => e.curr === 'USD' && e.impact === 'HIGH' && Date.parse(e.utcIso) > Date.now() - 1800000);
+        const upcomingUsdHigh = ALL_LIVE_EVENTS.filter(e => e.curr === 'USD' && e.impact === 'HIGH' && Date.parse(e.utcIso) > Date.now() - 1800000);
         if (upcomingUsdHigh.length) {
           NEWS_EVENTS.length = 0;
           upcomingUsdHigh.slice(0, 4).forEach((e, idx) => {
@@ -1543,29 +1703,112 @@
       }
     }
 
+    function renderMonthlyNewsGrid() {
+      const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+      const shortMonths = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      const titleEl = document.getElementById('cal-month-title');
+      if (titleEl) titleEl.textContent = `${monthNames[calViewMonth]} ${calViewYear}`;
+
+      const rollEl = document.getElementById('cal-rolling-months');
+      if (rollEl) {
+        const baseNow = getTzDate(new Date(), state.tz);
+        const pills = [0, 1, 2].map(offset => {
+          const d = new Date(baseNow.getFullYear(), baseNow.getMonth() + offset, 1);
+          const y = d.getFullYear(), m = d.getMonth();
+          const active = y === calViewYear && m === calViewMonth;
+          return `<button onclick="jumpNewsMonth(${y}, ${m})" class="rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${active ? 'border border-[var(--accent)] bg-[var(--accent-soft)] text-white' : 'border border-white/10 bg-[#090912] text-gray-300 hover:border-[var(--accent)]'}">${shortMonths[m]} ${y}</button>`;
+        }).join('');
+        rollEl.innerHTML = pills + `<button onclick="jumpNewsToday()" class="rounded-lg px-2.5 py-1 text-[11px] font-extrabold accent-btn">Today</button>`;
+      }
+
+      const gridEl = document.getElementById('cal-month-grid');
+      if (!gridEl) return;
+
+      const allEvs = getAllKnownNewsEvents();
+      const countByDate = {};
+      allEvs.forEach(ev => {
+        if (state.calCurr !== 'ALL' && ev.curr !== state.calCurr) return;
+        const iso = getEventIsoInTz(ev.utcIso);
+        if (!countByDate[iso]) countByDate[iso] = { high: 0, med: 0 };
+        if (ev.impact === 'HIGH') countByDate[iso].high++;
+        else countByDate[iso].med++;
+      });
+
+      const tzNow = getTzDate(new Date(), state.tz);
+      const todayIso = `${tzNow.getFullYear()}-${String(tzNow.getMonth() + 1).padStart(2, '0')}-${String(tzNow.getDate()).padStart(2, '0')}`;
+
+      const firstDay = new Date(calViewYear, calViewMonth, 1).getDay();
+      const daysInMonth = new Date(calViewYear, calViewMonth + 1, 0).getDate();
+
+      let cells = '';
+      for (let i = 0; i < firstDay; i++) {
+        cells += `<div class="h-14 rounded-lg border border-white/5 bg-[#07070d]/50"></div>`;
+      }
+      for (let d = 1; d <= daysInMonth; d++) {
+        const iso = `${calViewYear}-${String(calViewMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        const counts = countByDate[iso] || { high: 0, med: 0 };
+        const isToday = iso === todayIso;
+        const isSel = calMode === 'date' && iso === selectedCalIso;
+        const hol = MARKET_HOLIDAYS.find(h => h.date === iso);
+
+        cells += `
+          <button onclick="selectNewsCalDate('${iso}')" class="h-14 rounded-lg border p-1.5 text-left flex flex-col justify-between transition-all duration-150 hover:-translate-y-0.5 ${isSel ? 'accent-border bg-[var(--accent-soft)]' : isToday ? 'border-emerald-400/60 bg-emerald-500/10' : 'border-white/10 bg-[#090912] hover:border-white/30'}">
+            <div class="flex items-center justify-between w-full">
+              <span class="text-[11px] font-extrabold ${isSel ? 'text-white' : isToday ? 'text-emerald-300' : 'text-gray-300'}">${d}</span>
+              ${hol ? '<span class="rounded bg-amber-500/20 px-1 py-0.5 text-[8px] font-black text-amber-300 leading-none">HOL</span>' : isToday ? '<span class="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse"></span>' : ''}
+            </div>
+            <div class="flex items-center gap-1 flex-wrap">
+              ${counts.high > 0 ? `<span class="rounded bg-red-500/20 px-1 text-[9px] font-black text-red-400">●${counts.high}</span>` : ''}
+              ${counts.med > 0 ? `<span class="rounded bg-amber-500/20 px-1 text-[9px] font-bold text-amber-300">●${counts.med}</span>` : ''}
+            </div>
+          </button>
+        `;
+      }
+      gridEl.innerHTML = cells;
+    }
+
     function renderCleanCalendar() {
-      document.getElementById('cal-quick-days').innerHTML = Object.entries(CLEAN_NEWS_GROUPS).map(([k, g]) => `
-        <button onclick="setCalGroup('${k}')" class="rounded-xl px-3.5 py-2 text-xs font-extrabold transition ${state.calGroup === k ? 'accent-btn' : 'border border-white/10 bg-[#090912] text-gray-300 hover:text-white'}">${g.label}</button>
-      `).join('');
+      renderMonthlyNewsGrid();
+
+      const tzNow = getTzDate(new Date(), state.tz);
+      const todayIso = `${tzNow.getFullYear()}-${String(tzNow.getMonth() + 1).padStart(2, '0')}-${String(tzNow.getDate()).padStart(2, '0')}`;
+      const tzTom = new Date(tzNow.getTime() + 86400000);
+      const tomIso = `${tzTom.getFullYear()}-${String(tzTom.getMonth() + 1).padStart(2, '0')}-${String(tzTom.getDate()).padStart(2, '0')}`;
+
+      document.getElementById('cal-quick-days').innerHTML = `
+        <button onclick="selectNewsCalDate('${todayIso}')" class="rounded-xl px-3.5 py-2 text-xs font-extrabold transition ${calMode === 'date' && selectedCalIso === todayIso ? 'accent-btn' : 'border border-white/10 bg-[#090912] text-gray-300 hover:text-white'}">Today · ${tzNow.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</button>
+        <button onclick="selectNewsCalDate('${tomIso}')" class="rounded-xl px-3.5 py-2 text-xs font-extrabold transition ${calMode === 'date' && selectedCalIso === tomIso ? 'accent-btn' : 'border border-white/10 bg-[#090912] text-gray-300 hover:text-white'}">Tomorrow · ${tzTom.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</button>
+        <button onclick="setCalGroup('cpi_week')" class="rounded-xl px-3.5 py-2 text-xs font-extrabold transition ${calMode === 'group' && state.calGroup === 'cpi_week' ? 'accent-btn' : 'border border-white/10 bg-[#090912] text-gray-300 hover:text-white'}">This Week</button>
+        <button onclick="setCalGroup('fomc_week')" class="rounded-xl px-3.5 py-2 text-xs font-extrabold transition ${calMode === 'group' && state.calGroup === 'fomc_week' ? 'accent-btn' : 'border border-white/10 bg-[#090912] text-gray-300 hover:text-white'}">Upcoming Months</button>
+      `;
 
       const currs = ['ALL', 'USD', 'CAD', 'EUR', 'GBP', 'JPY', 'AUD'];
       document.getElementById('cal-curr-filters').innerHTML = currs.map(c => `
         <button onclick="setCalCurr('${c}')" class="rounded-lg px-2.5 py-1 text-xs font-bold transition ${state.calCurr === c ? 'accent-bg' : 'border border-white/10 bg-[#090912] text-gray-400 hover:text-white'}">${c}</button>
       `).join('');
 
-      const imps = [{ k: 'ALL', l: 'All Impact' }, { k: 'HIGH', l: '🔴 High Only' }, { k: 'MED', l: '🟠 Medium' }];
+      const imps = [
+        { k: 'ALL', l: `<span class="inline-flex items-center gap-1.5"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg><span>All Impact</span></span>` },
+        { k: 'HIGH', l: `<span class="inline-flex items-center gap-1.5"><span class="relative flex h-2 w-2"><span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-80"></span><span class="relative inline-flex rounded-full h-2 w-2 bg-red-500"></span></span><svg class="w-3.5 h-3.5 text-red-400" viewBox="0 0 24 24" fill="currentColor"><path d="M13 2L3 14h8l-1 8 10-12h-8l1-8z"/></svg><span>High Only</span></span>` },
+        { k: 'MED', l: `<span class="inline-flex items-center gap-1.5"><span class="relative flex h-2 w-2"><span class="animate-pulse relative inline-flex rounded-full h-2 w-2 bg-amber-400"></span></span><svg class="w-3.5 h-3.5 text-amber-400" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="12" width="4" height="8" rx="1"/><rect x="10" y="7" width="4" height="13" rx="1"/><rect x="16" y="4" width="4" height="16" rx="1" opacity="0.45"/></svg><span>Medium</span></span>` }
+      ];
       document.getElementById('cal-imp-filters').innerHTML = imps.map(im => `
-        <button onclick="setCalImp('${im.k}')" class="rounded-lg px-2.5 py-1 text-xs font-bold transition ${state.calImp === im.k ? 'accent-bg' : 'border border-white/10 bg-[#090912] text-gray-400 hover:text-white'}">${im.l}</button>
+        <button onclick="setCalImp('${im.k}')" class="rounded-lg px-3 py-1.5 text-xs font-bold transition ${state.calImp === im.k ? 'accent-bg shadow-lg' : 'border border-white/10 bg-[#090912] text-gray-300 hover:border-white/25 hover:text-white'}">${im.l}</button>
       `).join('');
 
-      const events = (CLEAN_NEWS_GROUPS[state.calGroup]?.events || []).filter(ev =>
+      const sourceList = calMode === 'date'
+        ? getAllKnownNewsEvents().filter(ev => getEventIsoInTz(ev.utcIso) === selectedCalIso)
+        : (CLEAN_NEWS_GROUPS[state.calGroup]?.events || []);
+
+      const events = sourceList.filter(ev =>
         (state.calCurr === 'ALL' || ev.curr === state.calCurr) &&
         (state.calImp === 'ALL' || ev.impact === state.calImp)
       );
 
       const listEl = document.getElementById('cal-clean-list');
       if (!events.length) {
-        listEl.innerHTML = `<div class="sub-panel p-5 text-center text-xs text-gray-400">No events match this filter. Select <strong>ALL</strong> currencies.</div>`;
+        const hol = calMode === 'date' ? MARKET_HOLIDAYS.find(h => h.date === selectedCalIso) : null;
+        listEl.innerHTML = `<div class="sub-panel p-5 text-center text-xs text-gray-400">${hol ? `<strong class="text-amber-300">${hol.name} (${hol.status})</strong> — ` : ''}No High/Medium economic events scheduled for <strong>${calMode === 'date' ? selectedCalIso : 'this filter'}</strong>. Click any highlighted date (🔴/🟠) on the calendar above.</div>`;
         return;
       }
 
@@ -2129,21 +2372,46 @@
       const rsi = calcRSI(closes, 14);
       const macd = calcMACD(closes);
 
-      // 1. Market Structure (BOS / HH-HL vs LH-LL)
-      const half = Math.min(10, Math.floor(candles.length / 3));
+      // 1. Smart Money Price Action (CHoCH vs BOS + Exact Break Level)
+      const half = Math.min(8, Math.floor(candles.length / 4));
       const recent = candles.slice(-half);
       const prior = candles.slice(-half * 2, -half);
+      const older = candles.slice(-half * 3, -half * 2);
       const rHigh = Math.max(...recent.map(x => x.h));
       const rLow = Math.min(...recent.map(x => x.l));
       const pHigh = Math.max(...prior.map(x => x.h));
       const pLow = Math.min(...prior.map(x => x.l));
+      const oHigh = older.length ? Math.max(...older.map(x => x.h)) : pHigh;
+      const oLow = older.length ? Math.min(...older.map(x => x.l)) : pLow;
+      const wasBearish = pHigh <= oHigh && pLow < oLow;
+      const wasBullish = pHigh > oHigh && pLow >= oLow;
 
       let structure = 'Range / Consolidation';
+      let paEvent = 'Inside Range';
+      let breakLvl = lastClose >= (pHigh + pLow) / 2 ? pHigh : pLow;
       let structScore = 0;
-      if (lastClose > pHigh) { structure = 'Bullish BOS (Break Up)'; structScore = 1.5; }
-      else if (lastClose < pLow) { structure = 'Bearish BOS (Break Down)'; structScore = -1.5; }
-      else if (rHigh > pHigh && rLow >= pLow) { structure = 'HH / HL (Uptrend)'; structScore = 1; }
-      else if (rLow < pLow && rHigh <= pHigh) { structure = 'LH / LL (Downtrend)'; structScore = -1; }
+
+      if (lastClose > pHigh) {
+        paEvent = wasBearish ? 'Bullish CHoCH' : 'Bullish BOS';
+        structure = `${paEvent} @ ${pHigh.toFixed(2)}`;
+        breakLvl = pHigh;
+        structScore = wasBearish ? 1.75 : 1.5;
+      } else if (lastClose < pLow) {
+        paEvent = wasBullish ? 'Bearish CHoCH' : 'Bearish BOS';
+        structure = `${paEvent} @ ${pLow.toFixed(2)}`;
+        breakLvl = pLow;
+        structScore = wasBullish ? -1.75 : -1.5;
+      } else if (rHigh > pHigh && rLow >= pLow) {
+        paEvent = 'HH / HL Uptrend';
+        structure = `HH / HL (Break > ${pHigh.toFixed(2)})`;
+        breakLvl = pHigh;
+        structScore = 1;
+      } else if (rLow < pLow && rHigh <= pHigh) {
+        paEvent = 'LH / LL Downtrend';
+        structure = `LH / LL (Break < ${pLow.toFixed(2)})`;
+        breakLvl = pLow;
+        structScore = -1;
+      }
 
       // 2. Liquidity Sweep Detection (BSL/SSL Stop Hunt)
       let sweepNote = 'No Recent Sweep';
@@ -2188,7 +2456,7 @@
 
       return {
         dir, label, score, ema20, ema50, rsi, macd,
-        structure, sweepNote, zone, eq, swingHigh, swingLow,
+        structure, paEvent, breakLvl, pHigh, pLow, sweepNote, zone, eq, swingHigh, swingLow,
         lastClose, bullConfs, bearConfs
       };
     }
@@ -2238,9 +2506,11 @@
       if (!info) return null;
       if (sym === 'BTCUSDT' || sym === 'ETHUSDT') return fetchBinanceCandles(sym, tf);
       if (sym === 'XAUUSD') {
-        const y = await fetchYahooCandles('GC=F', tf);
-        if (y) return y;
-        return fetchBinanceCandles('PAXGUSDT', tf); // CORS-native 1:1 Gold spot mirror
+        const spot = await fetchYahooCandles('XAUUSD=X', tf);
+        if (spot) return spot;
+        const fut = await fetchYahooCandles('GC=F', tf);
+        if (fut) return fut;
+        return fetchBinanceCandles('PAXGUSDT', tf); // Offline preview mirror
       }
       if (info.yahooSym) return fetchYahooCandles(info.yahooSym, tf);
       if (sym === 'EURUSD') {
@@ -2355,10 +2625,10 @@
       const ref = h1 || d1 || m5;
       const confCount = dir === 'BULLISH' ? `${ref.bullConfs}/6 Bullish Confirmations` : dir === 'BEARISH' ? `${ref.bearConfs}/6 Bearish Confirmations` : 'Mixed Confirmations';
       const actionHint = dir === 'BULLISH'
-        ? `Structure (${ref.structure}) & momentum align UP — wait for 5m pullback into Discount/support for Buys.`
+        ? `Price Action: <strong>${ref.paEvent}</strong> (Break Lvl: ${ref.breakLvl.toFixed(2)}) · ${ref.sweepNote} · ${ref.zone} — Bias is <strong>UP</strong>, look for pullback Buys.`
         : dir === 'BEARISH'
-        ? `Structure (${ref.structure}) & momentum align DOWN — wait for 5m rally into Premium/resistance for Sells.`
-        : `Timeframes are mixed (${ref.structure}) — wait for clear 1H Break of Structure before entry.`;
+        ? `Price Action: <strong>${ref.paEvent}</strong> (Break Lvl: ${ref.breakLvl.toFixed(2)}) · ${ref.sweepNote} · ${ref.zone} — Bias is <strong>DOWN</strong>, look for pullback Sells.`
+        : `Price Action: <strong>${ref.paEvent}</strong> (Watch ${ref.pHigh.toFixed(2)} High / ${ref.pLow.toFixed(2)} Low) — wait for clean 1H BOS/CHoCH.`;
 
       return { dir, label, pct: Math.min(99, Math.max(52, norm + 38)), confs: confCount, summary: actionHint };
     }
@@ -2428,7 +2698,7 @@
               </div>
               <div class="text-[10px] text-gray-500 mt-0.5">${t.sub}</div>
               <div class="mt-2.5 space-y-1 text-[11px] font-mono-num">
-                <div class="flex justify-between"><span class="text-gray-400">Structure:</span><span class="text-white font-bold">${d.structure}</span></div>
+                <div class="flex justify-between"><span class="text-gray-400">Price Action:</span><span class="${d.paEvent.includes('Bullish') || d.paEvent.includes('Uptrend') ? 'text-emerald-400' : d.paEvent.includes('Bearish') || d.paEvent.includes('Downtrend') ? 'text-red-400' : 'text-amber-300'} font-bold">${d.paEvent} @ ${d.breakLvl.toFixed(dec)}</span></div>
                 <div class="flex justify-between"><span class="text-gray-400">Liquidity:</span><span class="${d.sweepNote.includes('Bull') ? 'text-emerald-400' : d.sweepNote.includes('Bear') ? 'text-red-400' : 'text-gray-300'} font-bold">${d.sweepNote}</span></div>
                 <div class="flex justify-between"><span class="text-gray-400">Zone (50% Eq):</span><span class="text-gray-200 font-semibold">${d.zone}</span></div>
                 <div class="flex justify-between"><span class="text-gray-400">EMA20/50 · MACD:</span><span class="${d.ema20 >= d.ema50 ? 'text-emerald-400' : 'text-red-400'} font-bold">${d.ema20 >= d.ema50 ? 'Bull' : 'Bear'} · ${macdTxt}</span></div>
