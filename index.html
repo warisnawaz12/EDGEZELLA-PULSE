@@ -292,7 +292,10 @@
             </div>
             <button onclick="switchTab('calendar')" class="text-xs font-bold accent-text hover:underline">Full Calendar →</button>
           </div>
-          <div id="terminal-upcoming-strip" class="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-2.5"></div>
+          <div class="mt-3 h-[250px] sm:h-[285px] w-full overflow-hidden rounded-xl border border-white/10 bg-[#090912]">
+            <div id="terminal-upcoming-strip" class="h-full w-full"></div>
+          </div>
+          <p class="mt-2 text-[10px] text-gray-500">Live calendar widget · Pakistan time (PKT) · Open event details for release figures</p>
         </div>
       </section>
 
@@ -322,57 +325,10 @@
         </div>
       </section>
 
-      <!-- ROW 2: NEWS COUNTDOWN + DYNAMIC SYMBOL DAY'S MOVE ($ & PIPS/POINTS) + SESSIONS -->
-      <section class="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        <!-- Next Major US News Countdown (4 cols) -->
-        <div class="glass-card p-5 lg:col-span-4 flex flex-col justify-between">
-          <div>
-            <div class="flex items-center justify-between">
-              <span class="text-[11px] font-bold uppercase tracking-wider accent-text">MAJOR US NEWS COUNTDOWN</span>
-              <span class="rounded-full border border-red-500/30 bg-red-500/10 px-2.5 py-0.5 text-[10px] font-bold text-red-400">HIGH IMPACT</span>
-            </div>
-
-            <div id="news-event-pills" class="mt-3 flex flex-wrap gap-1.5"></div>
-
-            <div class="mt-4">
-              <h2 id="countdown-event-title" class="text-xl font-extrabold text-white tracking-tight">Non-Farm Payrolls (NFP)</h2>
-              <p id="countdown-event-time" class="mt-0.5 text-xs text-gray-400">--</p>
-            </div>
-
-            <div class="mt-4 grid grid-cols-4 gap-2 text-center">
-              <div class="sub-panel py-2.5">
-                <div id="cd-days" class="font-mono-num text-2xl font-black accent-text">00</div>
-                <div class="text-[10px] font-semibold uppercase tracking-wider text-gray-400">DAYS</div>
-              </div>
-              <div class="sub-panel py-2.5">
-                <div id="cd-hours" class="font-mono-num text-2xl font-black text-white">00</div>
-                <div class="text-[10px] font-semibold uppercase tracking-wider text-gray-400">HRS</div>
-              </div>
-              <div class="sub-panel py-2.5">
-                <div id="cd-mins" class="font-mono-num text-2xl font-black text-white">00</div>
-                <div class="text-[10px] font-semibold uppercase tracking-wider text-gray-400">MIN</div>
-              </div>
-              <div class="sub-panel py-2.5">
-                <div id="cd-secs" class="font-mono-num text-2xl font-black accent-text">00</div>
-                <div class="text-[10px] font-semibold uppercase tracking-wider text-gray-400">SEC</div>
-              </div>
-            </div>
-          </div>
-
-          <div class="mt-4 grid grid-cols-2 gap-2">
-            <div class="rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-3 py-2">
-              <div id="bias-higher-title" class="text-xs font-bold text-emerald-300">▲ Higher than 185K</div>
-              <div class="text-[11px] text-gray-300">USD ↑ · Gold ↓</div>
-            </div>
-            <div class="rounded-xl border border-red-500/25 bg-red-500/10 px-3 py-2">
-              <div id="bias-lower-title" class="text-xs font-bold text-red-300">▼ Lower than 185K</div>
-              <div class="text-[11px] text-gray-300">USD ↓ · Gold ↑</div>
-            </div>
-          </div>
-        </div>
-
+      <!-- ROW 2: DYNAMIC SYMBOL DAY'S MOVE ($ & PIPS/POINTS) + SESSIONS -->
+      <section class="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <!-- Dynamic Selected Symbol Day's Move ($ + Pips/Points + Range) (4 cols) -->
-        <div class="glass-card p-5 lg:col-span-4 flex flex-col justify-between">
+        <div class="glass-card p-5 lg:col-span-1 flex flex-col justify-between">
           <div>
             <div class="flex items-center justify-between gap-2">
               <span id="move-card-title" class="text-[11px] font-bold uppercase tracking-wider text-gray-400">XAUUSD DAY'S MOVE</span>
@@ -521,19 +477,19 @@
           <div>
             <div class="text-[11px] font-bold uppercase tracking-wider accent-text">FOREX, MACRO NEWS &amp; HOLIDAYS · AUTO-UPDATED</div>
             <h1 class="text-xl sm:text-2xl font-black text-white mt-0.5">Economic News &amp; Market Holidays</h1>
-            <p class="text-xs text-gray-400 mt-0.5">See exact PKT news times plus which markets are Closed vs Early Close on holidays.</p>
+            <p class="text-xs text-gray-400 mt-0.5">Live economic events and impact ratings from the embedded calendar. Times are set to Pakistan time (PKT).</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <span id="news-sync-status" class="rounded-full bg-emerald-500/15 px-3 py-1 text-[10px] font-bold text-emerald-400">Syncing Official News...</span>
             <button onclick="fetchLiveNews(true)" class="rounded-xl border border-white/15 bg-[#090912] px-3 py-1.5 text-xs font-bold text-gray-200 hover:border-[var(--accent)]">↻ Live News</button>
             <div class="flex items-center gap-1.5 rounded-xl border border-white/10 bg-[#090912] p-1">
-              <button id="cal-view-clean" onclick="setCalView('clean')" class="rounded-lg px-3.5 py-1.5 text-xs font-bold accent-btn">Clean Trader View</button>
-              <button id="cal-view-tv" onclick="setCalView('tv')" class="rounded-lg px-3.5 py-1.5 text-xs font-bold text-gray-300 hover:text-white">TV Live Feed</button>
+              <button id="cal-view-clean" onclick="setCalView('clean')" class="hidden rounded-lg px-3.5 py-1.5 text-xs font-bold">Clean Trader View</button>
+              <button id="cal-view-tv" onclick="setCalView('tv')" class="rounded-lg px-3.5 py-1.5 text-xs font-bold accent-btn">Live Economic Calendar · PKT</button>
             </div>
           </div>
         </div>
 
-        <div id="cal-clean-panel" class="mt-4 space-y-5">
+        <div id="cal-clean-panel" class="hidden mt-4 space-y-5">
           <!-- Pro Monthly Economic News Calendar (Dec 2026 / Jan 2027 / Feb 2027) -->
           <div id="cal-monthly-box" class="sub-panel p-4 space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
@@ -572,7 +528,7 @@
           </div>
         </div>
 
-        <div id="cal-tv-panel" class="hidden mt-4 h-[620px] w-full rounded-xl overflow-hidden border border-white/10 bg-[#090912]">
+        <div id="cal-tv-panel" class="mt-4 h-[620px] w-full rounded-xl overflow-hidden border border-white/10 bg-[#090912]">
           <div id="tv-live-calendar-container" class="h-full w-full"></div>
         </div>
       </section>
@@ -807,51 +763,12 @@
       }
     ];
 
-    const MAJOR_NEWS_EVENTS = [
-      { id: 'nfp', short: 'NFP', title: 'Non-Farm Payrolls (NFP)', targetIsoUtc: '2026-12-04T13:30:00Z', forecast: '185K', previous: '143K' },
-      { id: 'ism', short: 'ISM PMI', title: 'ISM Services PMI', targetIsoUtc: '2026-12-03T15:00:00Z', forecast: '54.6', previous: '54.5' },
-      { id: 'cpi', short: 'CPI', title: 'US CPI Inflation y/y', targetIsoUtc: '2026-12-10T13:30:00Z', forecast: '2.6%', previous: '2.6%' },
-      { id: 'fomc', short: 'FOMC', title: 'FOMC Rate Decision', targetIsoUtc: '2026-12-17T19:00:00Z', forecast: '4.25%', previous: '4.50%' }
-    ];
-
+    // Economic events are never hardcoded. The live calendar widget is the source of truth.
     const CLEAN_NEWS_GROUPS = {
-      today: {
-        label: 'Dec 3',
-        events: [
-          { utcIso: '2026-12-03T13:30:00Z', curr: 'USD', impact: 'HIGH', title: 'Unemployment Claims', fcst: '218K', prev: '213K', bias: 'Lower claims = USD ↑ / Gold ↓' },
-          { utcIso: '2026-12-03T13:30:00Z', curr: 'USD', impact: 'MED', title: 'Trade Balance', fcst: '-74.2B', prev: '-73.8B', bias: 'Smaller deficit supports USD' },
-          { utcIso: '2026-12-03T15:00:00Z', curr: 'USD', impact: 'HIGH', title: 'ISM Services PMI', fcst: '54.6', prev: '54.5', bias: 'Above 54.6 = USD ↑ / Gold ↓' }
-        ]
-      },
-      tomorrow: {
-        label: 'Dec 4 (NFP)',
-        events: [
-          { utcIso: '2026-12-04T13:30:00Z', curr: 'CAD', impact: 'HIGH', title: 'Employment Change', fcst: '25.4K', prev: '14.5K', bias: 'Strong jobs = CAD ↑' },
-          { utcIso: '2026-12-04T13:30:00Z', curr: 'CAD', impact: 'HIGH', title: 'Unemployment Rate', fcst: '6.6%', prev: '6.5%', bias: 'Lower rate = CAD ↑' },
-          { utcIso: '2026-12-04T13:30:00Z', curr: 'USD', impact: 'HIGH', title: 'Non-Farm Employment Change (NFP)', fcst: '185K', prev: '143K', bias: 'Above 185K = USD ↑ / Gold ↓' },
-          { utcIso: '2026-12-04T13:30:00Z', curr: 'USD', impact: 'HIGH', title: 'Average Hourly Earnings m/m', fcst: '0.3%', prev: '0.4%', bias: 'Higher wages = USD ↑' },
-          { utcIso: '2026-12-04T13:30:00Z', curr: 'USD', impact: 'HIGH', title: 'Unemployment Rate', fcst: '4.1%', prev: '4.1%', bias: 'Lower rate = USD ↑ / Gold ↓' },
-          { utcIso: '2026-12-04T15:00:00Z', curr: 'USD', impact: 'MED', title: 'Prelim UoM Consumer Sentiment', fcst: '73.2', prev: '71.8', bias: 'Higher sentiment = USD ↑' },
-          { utcIso: '2026-12-04T15:00:00Z', curr: 'USD', impact: 'MED', title: 'Prelim UoM Inflation Expectations', fcst: '2.7%', prev: '2.6%', bias: 'Higher expectations = USD ↑' }
-        ]
-      },
-      cpi_week: {
-        label: 'Dec 10–11 (CPI & ECB)',
-        events: [
-          { utcIso: '2026-12-10T13:30:00Z', curr: 'USD', impact: 'HIGH', title: 'US CPI y/y', fcst: '2.6%', prev: '2.6%', bias: 'Hotter CPI = USD ↑ / Gold ↓' },
-          { utcIso: '2026-12-10T13:30:00Z', curr: 'USD', impact: 'HIGH', title: 'Core CPI m/m', fcst: '0.3%', prev: '0.3%', bias: 'Above 0.3% = USD ↑ / Gold ↓' },
-          { utcIso: '2026-12-11T13:15:00Z', curr: 'EUR', impact: 'HIGH', title: 'ECB Main Refinancing Rate', fcst: '3.15%', prev: '3.40%', bias: 'Dovish cut = EUR ↓' },
-          { utcIso: '2026-12-11T13:30:00Z', curr: 'USD', impact: 'MED', title: 'PPI m/m', fcst: '0.2%', prev: '0.2%', bias: 'Wholesale inflation gauge' }
-        ]
-      },
-      fomc_week: {
-        label: 'Dec 17–18 (FOMC & BOE)',
-        events: [
-          { utcIso: '2026-12-17T19:00:00Z', curr: 'USD', impact: 'HIGH', title: 'Fed Interest Rate Decision (FOMC)', fcst: '4.25%', prev: '4.50%', bias: 'Rate cut / dovish = Gold ↑' },
-          { utcIso: '2026-12-17T19:30:00Z', curr: 'USD', impact: 'HIGH', title: 'FOMC Press Conference', fcst: 'Speech', prev: '-', bias: 'Powell guidance drives Gold & Nasdaq' },
-          { utcIso: '2026-12-18T12:00:00Z', curr: 'GBP', impact: 'HIGH', title: 'BOE Official Bank Rate', fcst: '4.75%', prev: '4.75%', bias: 'Hawkish hold = GBP ↑' }
-        ]
-      }
+      today: { label: 'Today', events: [] },
+      tomorrow: { label: 'Tomorrow', events: [] },
+      cpi_week: { label: 'This Week', events: [] },
+      fomc_week: { label: 'Upcoming', events: [] }
     };
 
     const COIN_SVGS = {
@@ -902,8 +819,8 @@
       tz: 'PKT',
       activeSymbol: 'XAUUSD',
       activeTf: '5',
-      activeNewsId: 'nfp',
-      calView: 'clean',
+      activeNewsId: null,
+      calView: 'tv',
       calGroup: 'tomorrow',
       calCurr: 'ALL',
       calImp: 'ALL',
@@ -1427,42 +1344,20 @@
       }).join('');
     }
 
-    // ==================== UPCOMING NEWS STRIP ====================
+    // ==================== LIVE UPCOMING NEWS WIDGET ====================
     function renderTerminalUpcomingStrip() {
-      const now = Date.now();
-      const allHigh = [
-        ...CLEAN_NEWS_GROUPS.today.events,
-        ...CLEAN_NEWS_GROUPS.tomorrow.events,
-        ...CLEAN_NEWS_GROUPS.cpi_week.events
-      ].filter(e => e.impact === 'HIGH');
-
-      const upcoming = allHigh.filter(e => Date.parse(e.utcIso) > now - 3600000).slice(0, 3);
-      const list = upcoming.length ? upcoming : allHigh.slice(0, 3);
-
-      document.getElementById('terminal-upcoming-strip').innerHTML = list.map(ev => {
-        const target = Date.parse(ev.utcIso);
-        const tzDate = getTzDate(new Date(target), state.tz);
-        const timeStr = tzDate.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
-        const dayStr = tzDate.toLocaleDateString('en-US', { weekday: 'short', day: 'numeric', month: 'short' });
-        const diffHrs = Math.max(0, Math.round((target - now) / 3600000));
-
-        return `
-          <div onclick="switchTab('calendar')" class="sub-panel cursor-pointer p-3 hover:border-[var(--accent)] flex items-center justify-between gap-2">
-            <div class="min-w-0">
-              <div class="flex items-center gap-1.5">
-                <span class="rounded bg-red-500/20 px-1.5 py-0.5 text-[9px] font-extrabold text-red-400">HIGH</span>
-                <span class="text-[11px] font-extrabold text-white">${ev.curr}</span>
-                <span class="text-[10px] accent-text font-bold">${dayStr} · ${timeStr} ${state.tz}</span>
-              </div>
-              <div class="truncate text-xs font-bold text-white mt-1">${ev.title}</div>
-            </div>
-            <div class="text-right shrink-0">
-              <div class="font-mono-num text-[11px] font-extrabold text-emerald-400">${diffHrs > 0 ? `In ${diffHrs}h` : 'Today'}</div>
-              <div class="text-[10px] text-gray-400">Fcst: ${ev.fcst}</div>
-            </div>
-          </div>
-        `;
-      }).join('');
+      const box = document.getElementById('terminal-upcoming-strip');
+      if (!box || box.dataset.mounted === '1') return;
+      box.dataset.mounted = '1';
+      const script = document.createElement('script');
+      script.type = 'text/javascript';
+      script.src = 'https://s3.tradingview.com/external-embedding/embed-widget-events.js';
+      script.async = true;
+      script.textContent = JSON.stringify({
+        colorTheme: 'dark', isTransparent: true, width: '100%', height: '100%', locale: 'en',
+        importanceFilter: '-1,0,1', countryFilter: 'us,eu,gb,jp,ca,au,ch,nz', timeZone: 'Asia/Karachi'
+      });
+      box.appendChild(script);
     }
 
     // ==================== CLEAN EASY-TO-READ ECONOMIC CALENDAR ====================
@@ -1491,13 +1386,7 @@
     }
 
     function getAllKnownNewsEvents() {
-      if (ALL_LIVE_EVENTS.length) return ALL_LIVE_EVENTS;
-      return [
-        ...CLEAN_NEWS_GROUPS.today.events,
-        ...CLEAN_NEWS_GROUPS.tomorrow.events,
-        ...CLEAN_NEWS_GROUPS.cpi_week.events,
-        ...CLEAN_NEWS_GROUPS.fomc_week.events
-      ];
+      return ALL_LIVE_EVENTS;
     }
 
     function shiftNewsMonth(delta) {
@@ -1613,94 +1502,12 @@
     }
 
     async function fetchLiveNews(manual = false) {
+      // Calendar data is rendered directly by TradingView's supported embed widget.
+      // Do not scrape undocumented endpoints or republish third-party calendar feeds.
       const statusEl = document.getElementById('news-sync-status');
-      if (statusEl) statusEl.textContent = '↻ Syncing Official News...';
-
-      const urls = [
-        ...(location.protocol.startsWith('http') ? ['/api/news'] : []),
-        'https://nfs.faireconomy.media/ff_calendar_thisweek.json'
-      ];
-
-      let liveEvents = null;
-      let srcName = '';
-      for (const u of urls) {
-        const r = await fetchWithTimeout(u, 4500);
-        if (!r || !r.ok) continue;
-        try {
-          const j = await r.json();
-          if (j && j.ok && Array.isArray(j.events) && j.events.length) {
-            liveEvents = j.events;
-            srcName = j.source || 'Official Calendar';
-            break;
-          }
-          if (Array.isArray(j) && j.length) {
-            liveEvents = j.filter(x => x.impact === 'High' || x.impact === 'Medium').map(x => ({
-              utcIso: x.date,
-              curr: x.country,
-              impact: x.impact === 'High' ? 'HIGH' : 'MED',
-              title: x.title,
-              actual: x.actual || '-',
-              fcst: x.forecast || '-',
-              prev: x.previous || '-'
-            }));
-            srcName = 'ForexFactory Live';
-            break;
-          }
-        } catch (e) {}
-      }
-
-      if (liveEvents && liveEvents.length) {
-        const map = new Map(ALL_LIVE_EVENTS.map(e => [`${e.utcIso}|${e.title}`, e]));
-        liveEvents.forEach(e => map.set(`${e.utcIso}|${e.title}`, e));
-        ALL_LIVE_EVENTS = Array.from(map.values()).sort((a, b) => new Date(a.utcIso) - new Date(b.utcIso));
-
-        const tzNow = getTzDate(new Date(), state.tz);
-        const todayIso = `${tzNow.getFullYear()}-${String(tzNow.getMonth() + 1).padStart(2, '0')}-${String(tzNow.getDate()).padStart(2, '0')}`;
-        const tzTom = new Date(tzNow.getTime() + 86400000);
-        const tomIso = `${tzTom.getFullYear()}-${String(tzTom.getMonth() + 1).padStart(2, '0')}-${String(tzTom.getDate()).padStart(2, '0')}`;
-        const weekEndMs = Date.now() + 7 * 86400000;
-
-        const todayEvs = [], tomEvs = [], weekEvs = [], nextEvs = [];
-        ALL_LIVE_EVENTS.forEach(ev => {
-          const dIso = getEventIsoInTz(ev.utcIso);
-          const ms = Date.parse(ev.utcIso);
-          if (dIso === todayIso) todayEvs.push(ev);
-          else if (dIso === tomIso) tomEvs.push(ev);
-          else if (ms > Date.now() && ms <= weekEndMs) weekEvs.push(ev);
-          else if (ms > weekEndMs) nextEvs.push(ev);
-        });
-
-        CLEAN_NEWS_GROUPS.today = { label: `Today · ${tzNow.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`, events: todayEvs };
-        CLEAN_NEWS_GROUPS.tomorrow = { label: `Tomorrow · ${tzTom.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`, events: tomEvs };
-        CLEAN_NEWS_GROUPS.cpi_week = { label: 'This Week', events: weekEvs };
-        CLEAN_NEWS_GROUPS.fomc_week = { label: 'Upcoming Months', events: nextEvs };
-
-        const upcomingUsdHigh = ALL_LIVE_EVENTS.filter(e => e.curr === 'USD' && e.impact === 'HIGH' && Date.parse(e.utcIso) > Date.now() - 1800000);
-        if (upcomingUsdHigh.length) {
-          NEWS_EVENTS.length = 0;
-          upcomingUsdHigh.slice(0, 4).forEach((e, idx) => {
-            NEWS_EVENTS.push({
-              id: `live-${idx}`,
-              short: e.title.split('(')[0].trim().slice(0, 14),
-              title: e.title,
-              targetIsoUtc: e.utcIso,
-              forecast: e.fcst !== '-' ? e.fcst : e.prev,
-              previous: e.prev
-            });
-          });
-          if (!NEWS_EVENTS.some(x => x.id === state.activeNewsId)) state.activeNewsId = NEWS_EVENTS[0].id;
-          renderNewsEventPills();
-          updateClockAndCountdown();
-        }
-
-        if (statusEl) statusEl.textContent = `● ${srcName} (${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})`;
-        renderTerminalUpcomingStrip();
-        renderCleanCalendar();
-        if (manual) openToast(`Synced ${liveEvents.length} official economic events!`);
-      } else {
-        if (statusEl) statusEl.textContent = '● Offline Schedule (Live Sync on Vercel)';
-        renderCleanCalendar();
-      }
+      if (statusEl) statusEl.textContent = '● Live calendar widget · PKT';
+      renderTerminalUpcomingStrip();
+      if (manual) openToast('Live economic calendar refreshed.');
     }
 
     function renderMonthlyNewsGrid() {
@@ -1925,8 +1732,9 @@
         width: '100%',
         height: '100%',
         locale: 'en',
-        importanceFilter: '0,1',
-        countryFilter: 'us,eu,gb,jp,ca,au,ch'
+        importanceFilter: '-1,0,1',
+        countryFilter: 'us,eu,gb,jp,ca,au,ch,nz',
+        timeZone: 'Asia/Karachi'
       });
       box.appendChild(script);
     }
@@ -2045,44 +1853,16 @@
       const tzDate = getTzDate(now, state.tz);
       const h = tzDate.getHours();
       const m = String(tzDate.getMinutes()).padStart(2, '0');
-      const s = String(tzDate.getSeconds()).padStart(2, '0');
+      const sec = String(tzDate.getSeconds()).padStart(2, '0');
       const ampm = h >= 12 ? 'PM' : 'AM';
-      document.getElementById('live-clock').textContent = `${h % 12 || 12}:${m}:${s} ${ampm}`;
-      document.getElementById('live-date-label').textContent =
-        tzDate.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) + ` · ${state.tz}`;
-
-      const ev = MAJOR_NEWS_EVENTS.find(e => e.id === state.activeNewsId) || MAJOR_NEWS_EVENTS[0];
-      const targetMs = Date.parse(ev.targetIsoUtc);
-      let diffSec = Math.max(0, Math.floor((targetMs - now.getTime()) / 1000));
-
-      const days = Math.floor(diffSec / 86400); diffSec %= 86400;
-      const hrs = Math.floor(diffSec / 3600); diffSec %= 3600;
-      const mins = Math.floor(diffSec / 60);
-      const secs = diffSec % 60;
-
-      document.getElementById('cd-days').textContent = String(days).padStart(2, '0');
-      document.getElementById('cd-hours').textContent = String(hrs).padStart(2, '0');
-      document.getElementById('cd-mins').textContent = String(mins).padStart(2, '0');
-      document.getElementById('cd-secs').textContent = String(secs).padStart(2, '0');
-
-      const targetTz = getTzDate(new Date(targetMs), state.tz);
-      document.getElementById('countdown-event-time').textContent =
-        targetTz.toLocaleDateString('en-US', { weekday: 'short', day: 'numeric', month: 'short' }) +
-        ' · ' + targetTz.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true }) + ` ${state.tz}`;
+      const clock = document.getElementById('live-clock');
+      const dateLabel = document.getElementById('live-date-label');
+      if (clock) clock.textContent = `${h % 12 || 12}:${m}:${sec} ${ampm}`;
+      if (dateLabel) dateLabel.textContent = tzDate.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) + ` · ${state.tz}`;
     }
 
-    function renderNewsEventPills() {
-      document.getElementById('news-event-pills').innerHTML = MAJOR_NEWS_EVENTS.map(ev => {
-        const active = ev.id === state.activeNewsId;
-        return `<button onclick="selectNewsEvent('${ev.id}')" class="rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${active ? 'accent-btn' : 'border border-white/10 bg-[#090912] text-gray-300 hover:text-white'}">${ev.short}</button>`;
-      }).join('');
-      const ev = MAJOR_NEWS_EVENTS.find(e => e.id === state.activeNewsId);
-      document.getElementById('countdown-event-title').textContent = ev.title;
-      document.getElementById('bias-higher-title').textContent = `▲ Higher than ${ev.forecast}`;
-      document.getElementById('bias-lower-title').textContent = `▼ Lower than ${ev.forecast}`;
-    }
-
-    function selectNewsEvent(id) { state.activeNewsId = id; renderNewsEventPills(); updateClockAndCountdown(); }
+    function renderNewsEventPills() { /* Retained as a no-op for legacy startup calls. */ }
+    function selectNewsEvent() { /* Legacy countdown removed. */ }
 
     function getTzInfo(date, timeZone) {
       const parts = new Intl.DateTimeFormat('en-US', {
