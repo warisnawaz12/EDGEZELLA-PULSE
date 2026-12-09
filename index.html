@@ -1362,35 +1362,43 @@
       return days > 0 ? `T-${days}d ${pad(hours)}:${pad(minutes)}:${pad(seconds)}` : `T-${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
     }
     function updateUpcomingNewsCountdown() {
-      document.querySelectorAll('[data-news-countdown]').forEach(el => { el.textContent = formatNewsCountdown(el.dataset.newsCountdown); });
+      document.querySelectorAll('[data-news-countdown]').forEach(el => {
+        el.textContent = formatNewsCountdown(el.dataset.newsCountdown);
+      });
+      // As soon as the active terminal event is released, advance to the next event.
+      const active = document.querySelector('#terminal-upcoming-strip [data-news-countdown]');
+      if (active && Date.parse(active.dataset.newsCountdown) <= Date.now()) {
+        renderTerminalUpcomingStrip();
+      }
     }
     function renderTerminalUpcomingStrip() {
       const box = document.getElementById('terminal-upcoming-strip');
       if (!box) return;
       const now = Date.now();
-      const upcoming = ALL_LIVE_EVENTS.filter(ev => Number.isFinite(Date.parse(ev.utcIso)) && Date.parse(ev.utcIso) >= now - 5 * 60 * 1000)
-        .sort((a, b) => Date.parse(a.utcIso) - Date.parse(b.utcIso)).slice(0, 4);
-      if (!upcoming.length) {
-        box.innerHTML = '<div class="h-full flex items-center justify-center px-4 text-center text-xs text-gray-400">Loading live economic events…</div>';
+      const next = ALL_LIVE_EVENTS
+        .filter(ev => Number.isFinite(Date.parse(ev.utcIso)) && Date.parse(ev.utcIso) > now)
+        .sort((a, b) => Date.parse(a.utcIso) - Date.parse(b.utcIso))[0];
+
+      if (!next) {
+        box.innerHTML = '<div class="h-full flex flex-col items-center justify-center gap-2 px-4 text-center"><div class="text-xs font-bold text-gray-300">NO UPCOMING ECONOMIC NEWS</div><div class="text-[11px] text-gray-500">Waiting for the next live calendar update…</div></div>';
         return;
       }
-      box.innerHTML = upcoming.map(ev => {
-        const d = new Date(ev.utcIso);
-        const time = d.toLocaleTimeString('en-US', { timeZone: 'Asia/Karachi', hour: 'numeric', minute: '2-digit', hour12: true });
-        const date = d.toLocaleDateString('en-US', { timeZone: 'Asia/Karachi', weekday: 'short', month: 'short', day: 'numeric' });
-        const high = ev.impact === 'HIGH';
-        return `<div class="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 px-3.5 py-3 last:border-0">
-          <div class="min-w-0 flex-1"><div class="flex flex-wrap items-center gap-2 text-[10px] font-bold">
-            <span class="font-mono-num accent-text">${time} PKT</span><span class="text-gray-500">${date}</span>
-            <span class="rounded bg-white/10 px-1.5 py-0.5 text-white">${ev.curr}</span>
-            <span class="${high ? 'text-red-400' : 'text-amber-300'}">${ev.impact} IMPACT</span></div>
-            <div class="mt-1 truncate text-xs font-extrabold text-white">${ev.title}</div></div>
-          <div class="shrink-0 rounded-lg border border-white/10 bg-white/5 px-2.5 py-2 text-right">
-            <div class="text-[9px] uppercase tracking-wider text-gray-500">Countdown</div>
-            <div data-news-countdown="${ev.utcIso}" class="font-mono-num text-[11px] font-extrabold accent-text">${formatNewsCountdown(ev.utcIso)}</div></div>
-        </div>`;
-      }).join('');
-      updateUpcomingNewsCountdown();
+
+      const d = new Date(next.utcIso);
+      const time = d.toLocaleTimeString('en-US', { timeZone: 'Asia/Karachi', hour: 'numeric', minute: '2-digit', hour12: true });
+      const date = d.toLocaleDateString('en-US', { timeZone: 'Asia/Karachi', weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' });
+      const high = next.impact === 'HIGH';
+      box.innerHTML = `<div class="h-full flex flex-col items-center justify-center gap-3 px-4 py-5 text-center">
+        <div class="flex flex-wrap items-center justify-center gap-2 text-[10px] font-extrabold tracking-wider">
+          <span class="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-gray-200">${next.curr}</span>
+          <span class="rounded-full border px-2.5 py-1 ${high ? 'border-red-500/30 bg-red-500/10 text-red-400' : 'border-amber-500/30 bg-amber-500/10 text-amber-300'}">${next.impact} IMPACT</span>
+          <span class="text-gray-400">${date} · ${time} PKT</span>
+        </div>
+        <div class="max-w-2xl text-base sm:text-lg font-black leading-snug text-white">${next.title}</div>
+        <div class="text-[10px] font-bold uppercase tracking-[0.22em] text-gray-500">Next economic news in</div>
+        <div data-news-countdown="${next.utcIso}" class="font-mono-num text-3xl sm:text-5xl font-black tracking-tight accent-text">${formatNewsCountdown(next.utcIso)}</div>
+        <div class="text-[10px] text-gray-500">Countdown refreshes every second · Pakistan Standard Time</div>
+      </div>`;
     }
 
     // ==================== CLEAN EASY-TO-READ ECONOMIC CALENDAR ====================
