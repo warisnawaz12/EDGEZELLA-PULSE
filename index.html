@@ -80,9 +80,12 @@
     #starfield-canvas {
       position: fixed;
       inset: 0;
+      display: block;
+      width: 100vw;
+      height: 100vh;
       z-index: 0;
       pointer-events: none;
-      opacity: 0.78;
+      opacity: 0.58;
     }
 
     .app-layer { position: relative; z-index: 1; animation: pageEnter 0.48s cubic-bezier(0.22, 1, 0.36, 1) both; }
@@ -887,7 +890,7 @@
       function draw() {
         ctx.save();
         ctx.setTransform(1, 0, 0, 1, 0, 0);
-        ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
         ctx.restore();
         for (const s of stars) {
           s.y += s.vy;
