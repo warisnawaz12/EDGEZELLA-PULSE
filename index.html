@@ -94,11 +94,13 @@
     @keyframes majorNewsPulse { 0%,100% { opacity:1; transform:scale(1); } 50% { opacity:.78; transform:scale(1.035); } }
     .major-news-card { animation: majorNewsGlow 2.8s ease-in-out infinite; }
     .major-news-card .major-news-tag { animation: majorNewsPulse 1.8s ease-in-out infinite; }
-    @keyframes marketDotPulse { 0%,100% { opacity:1; transform:scale(1); box-shadow:0 0 0 0 currentColor; } 50% { opacity:.72; transform:scale(1.16); box-shadow:0 0 0 5px transparent; } }
-    .market-status-dot { display:inline-block; width:8px; height:8px; border-radius:9999px; animation:marketDotPulse 1.8s ease-in-out infinite; }
-    .market-status-open { color:#34d399; border-color:rgba(16,185,129,.3); background:rgba(16,185,129,.07); }
-    .market-status-closed { color:#f87171; border-color:rgba(239,68,68,.32); background:rgba(239,68,68,.08); }
-    .market-status-notice { color:#fbbf24; border-color:rgba(245,158,11,.3); background:rgba(245,158,11,.07); }
+    @keyframes marketDotPulse { 0%,100% { opacity:1; box-shadow:0 0 0 0 currentColor; } 50% { opacity:.82; box-shadow:0 0 0 4px transparent; } }
+    .market-status-dot { display:inline-block; flex:0 0 7px; width:7px; height:7px; border-radius:9999px; animation:marketDotPulse 2.4s ease-in-out infinite; }
+    .market-status-open { color:#34d399; border-color:rgba(16,185,129,.24); background:rgba(16,185,129,.045); }
+    .market-status-closed { color:#f87171; border-color:rgba(239,68,68,.24); background:rgba(239,68,68,.045); }
+    .market-status-notice { color:#fbbf24; border-color:rgba(245,158,11,.24); background:rgba(245,158,11,.045); }
+    .market-status-strip { display:flex; align-items:center; justify-content:space-between; gap:10px; min-height:42px; border-radius:12px; padding:9px 12px; border-width:1px; }
+    .market-status-detail { color:#a1a1aa; font-size:10px; line-height:1.45; }
     @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; } .app-layer { animation: none; } }
 
     .font-mono-num {
@@ -1414,11 +1416,14 @@
       return {state:'OPEN',title:'MARKET OPEN',detail:c.schedule+' · Weekly schedule auto-adjusts for daylight saving.',icon:'🟢'};
     }
     function renderSelectedMarketStatus() {
-      const el=document.getElementById('selected-market-status'); if(!el)return;
-      const st=getSelectedMarketStatus(state.activeSymbol), cls=st.state==='OPEN'?'market-status-open':st.state==='CLOSED'?'market-status-closed':'market-status-notice';
-      const dot=st.state==='OPEN'?'<span class="market-status-dot bg-emerald-400"></span>':st.state==='CLOSED'?'<span class="market-status-dot bg-red-400"></span>':'<span class="market-status-dot bg-amber-400"></span>';
-      el.className='mt-3 rounded-xl border px-3 py-2.5 text-[11px] transition-all duration-300 '+cls;
-      el.innerHTML='<div class="flex items-center justify-between gap-2"><strong class="flex items-center gap-2">'+dot+st.icon+' '+st.title+'</strong><span class="font-mono-num text-[10px] opacity-80">PKT</span></div><div class="mt-1 opacity-90">'+st.detail+'</div>';
+      const el = document.getElementById('selected-market-status');
+      if (!el) return;
+      const st = getSelectedMarketStatus(state.activeSymbol);
+      const cls = st.state === 'OPEN' ? 'market-status-open' : st.state === 'CLOSED' ? 'market-status-closed' : 'market-status-notice';
+      const dotColor = st.state === 'OPEN' ? 'bg-emerald-400' : st.state === 'CLOSED' ? 'bg-red-400' : 'bg-amber-400';
+      const name = SYMBOLS[state.activeSymbol]?.name || state.activeSymbol;
+      el.className = 'market-status-strip mt-3 border transition-colors duration-300 ' + cls;
+      el.innerHTML = '<div class="min-w-0"><div class="flex items-center gap-2"><span class="market-status-dot '+dotColor+'"></span><strong class="text-[11px] tracking-wide">'+st.title+'</strong><span class="text-[9px] text-gray-500">· '+name+'</span></div><div class="market-status-detail mt-1 pl-[15px]">'+st.detail+'</div></div><span class="shrink-0 rounded-md border border-white/10 bg-black/20 px-2 py-1 font-mono-num text-[9px] font-bold text-gray-400">PKT</span>';
     }
 
 
@@ -1896,12 +1901,80 @@
       }).join('');
     }
 
+    let selectedMarketRequestId = 0;
     function selectChartSymbol(sym) {
+      if (!SYMBOLS[sym]) return;
       state.activeSymbol = sym;
       renderChartSymbolTabs();
       mountAdvancedChart();
       renderSelectedSymbolMoveCard();
+      renderHolidayAlerts();
       renderBiasSection();
+      fetchSelectedSymbolLive(sym);
+    }
+
+    async function fetchSelectedSymbolLive(sym) {
+      const requestId = ++selectedMarketRequestId;
+      const statusEl = document.getElementById('move-sync-status');
+      if (state.activeSymbol === sym && statusEl) {
+        statusEl.textContent = '↻ Syncing ' + sym + '…';
+        statusEl.className = 'text-[10px] font-semibold text-amber-300';
+      }
+      const info = SYMBOLS[sym];
+      if (!info) return false;
+      try {
+        if (sym === 'BTCUSDT' || sym === 'ETHUSDT') {
+          const [hist, quoteRes] = await Promise.all([
+            fetchBinanceDailyHistory(sym),
+            fetchWithTimeout('https://api.binance.com/api/v3/ticker/24hr?symbol=' + sym, 4500)
+          ]);
+          if (!hist || !hist.length || !quoteRes || !quoteRes.ok) throw new Error('Binance feed unavailable');
+          const q = await quoteRes.json();
+          if (requestId !== selectedMarketRequestId || state.activeSymbol !== sym) return false;
+          info.history = hist;
+          info.moveFeed = 'Binance · ' + sym;
+          info.price = Number(q.lastPrice);
+          info.chg = Number(q.priceChange);
+          info.pct = Number(q.priceChangePercent);
+          info.low = Number(q.lowPrice);
+          info.high = Number(q.highPrice);
+        } else {
+          let data = null;
+          if (sym === 'XAUUSD') {
+            data = await fetchYahooHistory('XAUUSD=X');
+            if (!data) data = await fetchYahooHistory('GC=F');
+            info.moveFeed = data ? (data === null ? 'Feed unavailable' : 'Yahoo · ' + (info.yahooSym || 'XAUUSD=X')) : 'Feed unavailable';
+          } else {
+            data = await fetchYahooHistory(info.yahooSym || 'EURUSD=X');
+            info.moveFeed = 'Yahoo · ' + (info.yahooSym || 'EURUSD=X');
+          }
+          if (!data || data.price == null || !data.history?.length) throw new Error('Market feed unavailable');
+          if (requestId !== selectedMarketRequestId || state.activeSymbol !== sym) return false;
+          info.history = data.history;
+          info.price = Number(data.price.toFixed(info.decimals));
+          info.chg = Number(data.chg.toFixed(info.decimals));
+          info.pct = Number(data.pct.toFixed(2));
+          info.low = Number(data.low.toFixed(info.decimals));
+          info.high = Number(data.high.toFixed(info.decimals));
+        }
+        if (requestId === selectedMarketRequestId && state.activeSymbol === sym) {
+          renderSelectedSymbolMoveCard();
+          if (statusEl) {
+            statusEl.textContent = '● Live · ' + (info.moveFeed || 'Market feed');
+            statusEl.className = 'text-[10px] font-semibold text-emerald-400';
+          }
+          return true;
+        }
+      } catch (err) {
+        if (requestId === selectedMarketRequestId && state.activeSymbol === sym) {
+          if (statusEl) {
+            statusEl.textContent = '● Feed unavailable · retrying on next sync';
+            statusEl.className = 'text-[10px] font-semibold text-amber-300';
+          }
+          renderSelectedSymbolMoveCard();
+        }
+      }
+      return false;
     }
 
     function setChartTimeframe(tf) {
