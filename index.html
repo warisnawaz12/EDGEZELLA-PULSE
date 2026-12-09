@@ -1942,8 +1942,12 @@
           let data = null;
           if (sym === 'XAUUSD') {
             data = await fetchYahooHistory('XAUUSD=X');
-            if (!data) data = await fetchYahooHistory('GC=F');
-            info.moveFeed = data ? (data === null ? 'Feed unavailable' : 'Yahoo · ' + (info.yahooSym || 'XAUUSD=X')) : 'Feed unavailable';
+            if (data) {
+              info.moveFeed = 'Yahoo · XAUUSD=X';
+            } else {
+              data = await fetchYahooHistory('GC=F');
+              info.moveFeed = data ? 'Yahoo · GC=F Gold Futures' : 'Feed unavailable';
+            }
           } else {
             data = await fetchYahooHistory(info.yahooSym || 'EURUSD=X');
             info.moveFeed = 'Yahoo · ' + (info.yahooSym || 'EURUSD=X');
