@@ -707,13 +707,13 @@
     };
 
     const SYMBOLS = {
-      XAUUSD: { name: 'Gold Spot', tvSymbol: 'OANDA:XAUUSD', tvTaSymbol: 'OANDA:XAUUSD', yahooSym: 'GC=F', price: 3661.11, chg: 0.15, pct: 0.00, low: 3645.00, high: 3690.00, decimals: 2, unit: 'pips', unitMult: 10, contract: 100, history: [] },
-      BTCUSDT: { name: 'Bitcoin', tvSymbol: 'BINANCE:BTCUSDT', tvTaSymbol: 'BINANCE:BTCUSDT', binancePair: 'BTCUSDT', price: 59684.07, chg: -12.25, pct: -0.02, low: 58900.00, high: 60250.00, decimals: 2, unit: 'pts', unitMult: 1, contract: 1, history: [] },
-      ETHUSDT: { name: 'Ethereum', tvSymbol: 'BINANCE:ETHUSDT', tvTaSymbol: 'BINANCE:ETHUSDT', binancePair: 'ETHUSDT', price: 1674.66, chg: 11.14, pct: 0.67, low: 1645.00, high: 1698.00, decimals: 2, unit: 'pts', unitMult: 1, contract: 1, history: [] },
-      USTEC: { name: 'Nasdaq 100', tvSymbol: 'OANDA:NAS100USD', tvTaSymbol: 'NASDAQ:NDX', yahooSym: 'NQ=F', price: 27440.10, chg: 102.90, pct: 0.38, low: 27280.00, high: 27590.00, decimals: 2, unit: 'pts', unitMult: 1, contract: 1, history: [] },
-      US30: { name: 'Dow Jones 30', tvSymbol: 'OANDA:US30USD', tvTaSymbol: 'DJ:DJI', yahooSym: 'YM=F', price: 50966.90, chg: -180.30, pct: -0.35, low: 50820.00, high: 51460.00, decimals: 2, unit: 'pts', unitMult: 1, contract: 1, history: [] },
-      USOIL: { name: 'WTI Crude Oil', tvSymbol: 'OANDA:WTICOUSD', tvTaSymbol: 'AMEX:USO', yahooSym: 'CL=F', price: 87.66, chg: -0.63, pct: -0.72, low: 86.90, high: 88.40, decimals: 2, unit: 'pips', unitMult: 100, contract: 1000, history: [] },
-      EURUSD: { name: 'Euro / USD', tvSymbol: 'OANDA:EURUSD', tvTaSymbol: 'FX:EURUSD', yahooSym: 'EURUSD=X', price: 1.08200, chg: -0.00175, pct: -0.16, low: 1.08050, high: 1.08620, decimals: 5, unit: 'pips', unitMult: 10000, contract: 100000, history: [] }
+      XAUUSD: { name: 'Gold Spot', tvSymbol: 'OANDA:XAUUSD', tvTaSymbol: 'OANDA:XAUUSD', yahooSym: 'GC=F', price: null, chg: null, pct: null, low: null, high: null, decimals: 2, unit: 'pips', unitMult: 10, contract: 100, history: [] },
+      BTCUSDT: { name: 'Bitcoin', tvSymbol: 'BINANCE:BTCUSDT', tvTaSymbol: 'BINANCE:BTCUSDT', binancePair: 'BTCUSDT', price: null, chg: null, pct: null, low: null, high: null, decimals: 2, unit: 'pts', unitMult: 1, contract: 1, history: [] },
+      ETHUSDT: { name: 'Ethereum', tvSymbol: 'BINANCE:ETHUSDT', tvTaSymbol: 'BINANCE:ETHUSDT', binancePair: 'ETHUSDT', price: null, chg: null, pct: null, low: null, high: null, decimals: 2, unit: 'pts', unitMult: 1, contract: 1, history: [] },
+      USTEC: { name: 'Nasdaq 100', tvSymbol: 'OANDA:NAS100USD', tvTaSymbol: 'NASDAQ:NDX', yahooSym: 'NQ=F', price: null, chg: null, pct: null, low: null, high: null, decimals: 2, unit: 'pts', unitMult: 1, contract: 1, history: [] },
+      US30: { name: 'Dow Jones 30', tvSymbol: 'OANDA:US30USD', tvTaSymbol: 'DJ:DJI', yahooSym: 'YM=F', price: null, chg: null, pct: null, low: null, high: null, decimals: 2, unit: 'pts', unitMult: 1, contract: 1, history: [] },
+      USOIL: { name: 'WTI Crude Oil', tvSymbol: 'OANDA:WTICOUSD', tvTaSymbol: 'AMEX:USO', yahooSym: 'CL=F', price: null, chg: null, pct: null, low: null, high: null, decimals: 2, unit: 'pips', unitMult: 100, contract: 1000, history: [] },
+      EURUSD: { name: 'Euro / USD', tvSymbol: 'OANDA:EURUSD', tvTaSymbol: 'FX:EURUSD', yahooSym: 'EURUSD=X', price: null, chg: null, pct: null, low: null, high: null, decimals: 5, unit: 'pips', unitMult: 10000, contract: 100000, history: [] }
     };
 
     const MARKET_HOLIDAYS = [
@@ -1124,6 +1124,19 @@
     function renderSelectedSymbolMoveCard() {
       const sym = state.activeSymbol;
       const d = SYMBOLS[sym];
+      if (!d || !Number.isFinite(d.price) || !d.history || !d.history.length) {
+        document.getElementById('move-card-title').textContent = `${sym} DAY'S MOVE`;
+        document.getElementById('move-card-badge').textContent = 'LIVE FEED';
+        document.getElementById('move-card-price').textContent = '--';
+        document.getElementById('move-card-chg').textContent = 'Live feed unavailable';
+        document.getElementById('move-pips-val').textContent = '--';
+        document.getElementById('move-range-val').textContent = '--';
+        document.getElementById('move-sync-status').textContent = '● Waiting for real market data';
+        document.getElementById('move-yesterday-bar').innerHTML = '<span>Previous trading day</span><strong>Data unavailable</strong>';
+        const historyEl = document.getElementById('move-history-list');
+        if (historyEl) historyEl.innerHTML = '<div class="text-center text-[11px] text-gray-400 py-3">Waiting for verified market candles…</div>';
+        return;
+      }
       const isUp = d.chg >= 0;
       const sign = isUp ? '+' : '';
       const pipsMoved = (d.chg * d.unitMult).toFixed(1);
@@ -1151,12 +1164,24 @@
 
       // Yesterday summary bar
       const yBar = document.getElementById('move-yesterday-bar');
-      const yDay = (d.history || []).find(x => x.iso === '2026-12-02') || (d.history && d.history[1]) || (d.history && d.history[0]);
+      const todayIso = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Karachi', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+      const yDay = (d.history || []).find(x => x.iso < todayIso) || (d.history && d.history[1]);
       if (yDay) {
         const ySign = yDay.chg >= 0 ? '+' : '';
         const yPips = (yDay.chg * d.unitMult).toFixed(1);
-        yBar.innerHTML = `<span>Dec 2 Move:</span><strong class="font-mono-num ${yDay.chg >= 0 ? 'text-emerald-400' : 'text-red-400'}">${ySign}${yPips} ${d.unit} (${ySign}${yDay.pct.toFixed(2)}%)</strong>`;
+        yBar.innerHTML = `<span>${yDay.dateStr} Move:</span><strong class="font-mono-num ${yDay.chg >= 0 ? 'text-emerald-400' : 'text-red-400'}">${ySign}${yPips} ${d.unit} (${ySign}${yDay.pct.toFixed(2)}%)</strong>`;
       }
+
+      const picker = document.getElementById('move-date-picker');
+      if (picker && d.history.length) {
+        picker.max = d.history[0].iso;
+        if (!selectedHistDate || !d.history.some(x => x.iso === selectedHistDate)) {
+          selectedHistDate = d.history[0].iso;
+          picker.value = selectedHistDate;
+        }
+      }
+      const quickDates = document.getElementById('move-history-quick-dates');
+      if (quickDates) quickDates.innerHTML = d.history.slice(0, 4).map(day => `<button onclick="selectHistoryDate('${day.iso}')" class="rounded px-2 py-1 text-[10px] font-bold border border-white/10 bg-[#090912] text-gray-300 hover:border-[var(--accent)]">${day.dateStr}</button>`).join('');
 
       // Selected Date Lookup Box
       const selBox = document.getElementById('move-selected-date-box');
@@ -1178,7 +1203,7 @@
             </div>
           `;
         } else {
-          selBox.innerHTML = `<div class="text-center text-[11px] text-gray-400">No session data for ${selectedHistDate} (Weekend/Holiday). Pick Dec 2, Dec 1, Nov 30 or Nov 28.</div>`;
+          selBox.innerHTML = `<div class="text-center text-[11px] text-gray-400">No market candle available for ${selectedHistDate}. Choose a date with trading data.</div>`;
         }
       }
 
