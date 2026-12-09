@@ -77,8 +77,9 @@ export default async function handler(req, res) {
     }
 
     const events = data.result
-      .filter((ev) => ev.date && ev.title)
-      .filter((ev) => Number(ev.importance) >= 0)
+      .filter((ev) => ev.date && ev.title && Number.isFinite(Date.parse(ev.date)))
+      // TradingView importance: 0 = low, 1 = medium, 2 = high.
+      .filter((ev) => Number(ev.importance) >= 1)
       .map((ev) => ({
         id: String(ev.id || `${ev.date}-${ev.title}`),
         utcIso: new Date(ev.date).toISOString(),
@@ -92,7 +93,7 @@ export default async function handler(req, res) {
           NZ: "NZD",
           CH: "CHF"
         }[ev.country] || ev.country || "OTHER"),
-        impact: Number(ev.importance) === 1 ? "HIGH" : "MED",
+        impact: Number(ev.importance) >= 2 ? "HIGH" : "MED",
         title: ev.title,
         actual: formatValue(ev.actual, ev.unit, ev.scale),
         fcst: formatValue(ev.forecast, ev.unit, ev.scale),
