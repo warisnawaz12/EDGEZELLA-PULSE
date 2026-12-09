@@ -1202,8 +1202,6 @@
           picker.value = selectedHistDate;
         }
       }
-      const quickDates = document.getElementById('move-history-quick-dates');
-      if (quickDates) quickDates.innerHTML = d.history.slice(0, 4).map(day => `<button onclick="selectHistoryDate('${day.iso}')" class="rounded px-2 py-1 text-[10px] font-bold border border-white/10 bg-[#090912] text-gray-300 hover:border-[var(--accent)]">${day.dateStr}</button>`).join('');
 
       // Selected Date Lookup Box
       const selBox = document.getElementById('move-selected-date-box');
