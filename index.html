@@ -1127,7 +1127,8 @@
         })
       ]);
 
-      if (statusEl) statusEl.textContent = '● Live Synced';
+      const active = SYMBOLS[state.activeSymbol];
+      if (statusEl) statusEl.textContent = active && active.history && active.history.length ? `● Live · ${active.moveFeed || 'Market feed'}` : '● Feed unavailable';
       renderSelectedSymbolMoveCard();
     }
 
@@ -1181,6 +1182,17 @@
         const yPips = (yDay.chg * d.unitMult).toFixed(1);
         yBar.innerHTML = `<span>${yDay.dateStr} Move:</span><strong class="font-mono-num ${yDay.chg >= 0 ? 'text-emerald-400' : 'text-red-400'}">${ySign}${yPips} ${d.unit} (${ySign}${yDay.pct.toFixed(2)}%)</strong>`;
       }
+
+      const picker = document.getElementById('move-date-picker');
+      if (picker && d.history.length) {
+        picker.max = d.history[0].iso;
+        if (!selectedHistDate || !d.history.some(x => x.iso === selectedHistDate)) {
+          selectedHistDate = d.history[0].iso;
+          picker.value = selectedHistDate;
+        }
+      }
+      const quickDates = document.getElementById('move-history-quick-dates');
+      if (quickDates) quickDates.innerHTML = d.history.slice(0, 4).map(day => `<button onclick="selectHistoryDate('${day.iso}')" class="rounded px-2 py-1 text-[10px] font-bold border border-white/10 bg-[#090912] text-gray-300 hover:border-[var(--accent)]">${day.dateStr}</button>`).join('');
 
       const picker = document.getElementById('move-date-picker');
       if (picker && d.history.length) {
@@ -1415,7 +1427,7 @@
       const time = d.toLocaleTimeString('en-US', { timeZone: 'Asia/Karachi', hour: 'numeric', minute: '2-digit', hour12: true });
       const date = d.toLocaleDateString('en-US', { timeZone: 'Asia/Karachi', weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' });
       const high = next.impact === 'HIGH';
-      const major = high && /\\b(CPI|CONSUMER PRICE INDEX|CORE CPI|NON.?FARM|NFP|EMPLOYMENT SITUATION|FOMC|FEDERAL FUNDS RATE|INTEREST RATE DECISION|PCE PRICE INDEX|CORE PCE|GDP|GROSS DOMESTIC PRODUCT)\\b/i.test(next.title);
+      const major = high && /\b(CPI|CONSUMER PRICE INDEX|CORE CPI|NON.?FARM|NFP|EMPLOYMENT SITUATION|FOMC|FEDERAL FUNDS RATE|INTEREST RATE DECISION|PCE PRICE INDEX|CORE PCE|GDP|GROSS DOMESTIC PRODUCT)\b/i.test(next.title);
       box.innerHTML = `<div class="h-full flex flex-col items-center justify-center gap-3 px-4 py-5 text-center ${major ? 'major-news-card' : ''}">
         <div class="flex flex-wrap items-center justify-center gap-2 text-[10px] font-extrabold tracking-wider">
           <span class="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-gray-200">${next.curr}</span>
