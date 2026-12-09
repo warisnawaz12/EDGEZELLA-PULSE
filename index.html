@@ -1012,14 +1012,13 @@
           for (let i = 0; i < ts.length; i++) {
             const o = q.open?.[i], h = q.high?.[i], l = q.low?.[i], c = q.close?.[i];
             if (o != null && h != null && l != null && c != null) {
-              const prevC = i > 0 && q.close?.[i - 1] != null ? q.close[i - 1] : o;
               const dObj = new Date(ts[i] * 1000);
               days.push({
                 iso: dObj.toISOString().slice(0, 10),
                 dateStr: dObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
                 open: o, high: h, low: l, close: c,
-                chg: c - prevC,
-                pct: prevC ? ((c - prevC) / prevC) * 100 : 0
+                chg: c - o,
+                pct: o ? ((c - o) / o) * 100 : 0
               });
             }
           }
@@ -1028,8 +1027,8 @@
           const todayDay = days.length ? days[days.length - 1] : null;
           return {
             price: livePrice,
-            chg: livePrice != null && prevClose != null ? livePrice - prevClose : (todayDay ? todayDay.chg : 0),
-            pct: livePrice != null && prevClose ? ((livePrice - prevClose) / prevClose) * 100 : (todayDay ? todayDay.pct : 0),
+            chg: livePrice != null && todayDay ? livePrice - todayDay.open : (todayDay ? todayDay.chg : 0),
+            pct: livePrice != null && todayDay?.open ? ((livePrice - todayDay.open) / todayDay.open) * 100 : (todayDay ? todayDay.pct : 0),
             low: meta.regularMarketDayLow ?? (todayDay ? todayDay.low : livePrice),
             high: meta.regularMarketDayHigh ?? (todayDay ? todayDay.high : livePrice),
             history: days.slice().reverse()
@@ -1098,12 +1097,15 @@
           }
         }),
         (async () => {
-          const eurHist = await fetchFrankfurterEurUsd();
-          if (eurHist && eurHist.length) {
-            SYMBOLS.EURUSD.history = eurHist;
-            SYMBOLS.EURUSD.price = eurHist[0].close;
-            SYMBOLS.EURUSD.chg = eurHist[0].chg;
-            SYMBOLS.EURUSD.pct = eurHist[0].pct;
+          const eurData = await fetchYahooHistory('EURUSD=X');
+          if (eurData && eurData.price != null) {
+            const eur = SYMBOLS.EURUSD;
+            eur.history = eurData.history || [];
+            eur.price = Number(eurData.price.toFixed(eur.decimals));
+            eur.chg = Number(eurData.chg.toFixed(eur.decimals));
+            eur.pct = Number(eurData.pct.toFixed(2));
+            eur.low = Number(eurData.low.toFixed(eur.decimals));
+            eur.high = Number(eurData.high.toFixed(eur.decimals));
           }
         })(),
         ...Object.entries(SYMBOLS).map(async ([sym, info]) => {
