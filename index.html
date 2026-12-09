@@ -1084,6 +1084,7 @@
           const hist = await fetchBinanceDailyHistory(sym);
           if (hist && hist.length) {
             SYMBOLS[sym].history = hist;
+            SYMBOLS[sym].moveFeed = 'Binance · ' + sym;
             SYMBOLS[sym].price = hist[0].close;
             SYMBOLS[sym].low = hist[0].low;
             SYMBOLS[sym].high = hist[0].high;
@@ -1095,6 +1096,7 @@
           const eurData = await fetchYahooHistory('EURUSD=X');
           if (eurData && eurData.price != null) {
             const eur = SYMBOLS.EURUSD;
+            eur.moveFeed = 'Yahoo · EURUSD=X';
             eur.history = eurData.history || [];
             eur.price = Number(eurData.price.toFixed(eur.decimals));
             eur.chg = Number(eurData.chg.toFixed(eur.decimals));
@@ -1105,7 +1107,15 @@
         })(),
         ...Object.entries(SYMBOLS).map(async ([sym, info]) => {
           if (!info.yahooSym) return;
-          let data = sym === 'XAUUSD' ? (await fetchYahooHistory('XAUUSD=X') || await fetchYahooHistory(info.yahooSym)) : await fetchYahooHistory(info.yahooSym);
+          let data;
+          if (sym === 'XAUUSD') {
+            data = await fetchYahooHistory('XAUUSD=X');
+            info.moveFeed = data ? 'Yahoo · XAUUSD=X' : 'Yahoo · GC=F Gold Futures';
+            if (!data) data = await fetchYahooHistory(info.yahooSym);
+          } else {
+            data = await fetchYahooHistory(info.yahooSym);
+            info.moveFeed = `Yahoo · ${info.yahooSym}`;
+          }
           if (data && data.price != null) {
             info.price = Number(data.price.toFixed(info.decimals));
             info.chg = Number(data.chg.toFixed(info.decimals));
@@ -1144,7 +1154,7 @@
       const pctPos = d.high > d.low ? Math.min(98, Math.max(4, ((d.price - d.low) / (d.high - d.low)) * 100)) : 50;
 
       document.getElementById('move-card-title').textContent = `${sym} DAY'S MOVE`;
-      document.getElementById('move-card-badge').textContent = d.tvSymbol;
+      document.getElementById('move-card-badge').textContent = d.moveFeed || 'Live market feed';
       document.getElementById('move-card-price').textContent = d.price.toLocaleString('en-US', { minimumFractionDigits: d.decimals, maximumFractionDigits: d.decimals });
 
       const chgEl = document.getElementById('move-card-chg');
