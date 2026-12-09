@@ -892,7 +892,7 @@
         }
       });
       setInterval(updateUpcomingNewsCountdown, 1000);
-      setInterval(() => { renderSelectedMarketStatus(); renderHolidayAlerts(); }, 1000);
+      setInterval(renderSelectedMarketStatus, 1000);
       setInterval(fetchAllMarketsLive, 15000);
       setInterval(fetchAllBiasData, 15000);
       setInterval(fetchBinanceData, 8000);
@@ -1339,6 +1339,16 @@
       US30: { name:'US Wall Street 30', zone:'America/Chicago', openMin:1021, closeMin:959, breakStart:959, breakEnd:1021, schedule:'OANDA US index CFD schedule' }
     };
     const US_EQUITY_HOLIDAYS = [
+      {date:'2026-01-01',name:"New Year's Day",status:'CLOSED'},
+      {date:'2026-01-19',name:'Martin Luther King Jr. Day',status:'CLOSED'},
+      {date:'2026-02-16',name:"Washington's Birthday",status:'CLOSED'},
+      {date:'2026-04-03',name:'Good Friday',status:'CLOSED'},
+      {date:'2026-05-25',name:'Memorial Day',status:'CLOSED'},
+      {date:'2026-06-19',name:'Juneteenth',status:'CLOSED'},
+      {date:'2026-07-03',name:'Independence Day (observed)',status:'CLOSED'},
+      {date:'2026-09-07',name:'Labor Day',status:'CLOSED'},
+      {date:'2026-11-26',name:'Thanksgiving Day',status:'CLOSED'},
+      {date:'2026-11-27',name:'Day after Thanksgiving',status:'EARLY CLOSE',closeEt:'1:00 PM'},
       {date:'2026-12-24',name:'Christmas Eve',status:'EARLY CLOSE',closeEt:'1:00 PM'},
       {date:'2026-12-25',name:'Christmas Day',status:'CLOSED'},
       {date:'2027-01-01',name:"New Year's Day",status:'CLOSED'},
@@ -1412,7 +1422,13 @@
     }
 
 
+    let holidayCalendarSynced = false;
     function renderHolidayAlerts() {
+      if (!holidayCalendarSynced) {
+        MARKET_HOLIDAYS.length = 0;
+        US_EQUITY_HOLIDAYS.forEach(h => MARKET_HOLIDAYS.push({ date:h.date, name:h.name, status:h.status, closedMarkets:'NYSE / Nasdaq cash equity market', earlyCloseMarkets:h.closeEt ? 'NYSE / Nasdaq close '+h.closeEt+' ET' : 'None', openMarkets:'Forex and crypto follow their own schedules' }));
+        holidayCalendarSynced = true;
+      }
       const now=new Date(), p=getZonedParts(now,'America/New_York');
       const st=getSelectedMarketStatus(state.activeSymbol,now);
       const cls=st.state==='OPEN'?'market-status-open':st.state==='CLOSED'?'market-status-closed':'market-status-notice';
