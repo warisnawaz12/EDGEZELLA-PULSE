@@ -858,6 +858,34 @@
       fetchAllBiasData();
       fetchLiveNews();
       setInterval(fetchLiveNews, 5 * 60 * 1000);
+      // Keep the calendar rolling across month/year boundaries while the page stays open.
+      let lastEconomicPeriod = '';
+      const refreshEconomicPeriod = () => {
+        const pkt = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Karachi' }));
+        const period = `${pkt.getFullYear()}-${pkt.getMonth()}`;
+        if (lastEconomicPeriod && period !== lastEconomicPeriod) {
+          const previousYear = calViewYear, previousMonth = calViewMonth;
+          const wasViewingCurrentMonth = previousYear === pkt.getFullYear() && previousMonth === pkt.getMonth() - 1
+            || (pkt.getMonth() === 0 && previousYear === pkt.getFullYear() - 1 && previousMonth === 11);
+          if (wasViewingCurrentMonth) {
+            calViewYear = pkt.getFullYear();
+            calViewMonth = pkt.getMonth();
+            selectedCalIso = `${calViewYear}-${String(calViewMonth + 1).padStart(2, '0')}-${String(pkt.getDate()).padStart(2, '0')}`;
+            calMode = 'date';
+            renderCleanCalendar();
+          }
+          fetchLiveNews();
+        }
+        lastEconomicPeriod = period;
+      };
+      refreshEconomicPeriod();
+      setInterval(refreshEconomicPeriod, 60 * 1000);
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) {
+          refreshEconomicPeriod();
+          fetchLiveNews();
+        }
+      });
       setInterval(updateUpcomingNewsCountdown, 1000);
       setInterval(fetchAllMarketsLive, 15000);
       setInterval(fetchAllBiasData, 15000);
@@ -1359,7 +1387,7 @@
       const total = Math.floor(diff / 1000), days = Math.floor(total / 86400);
       const hours = Math.floor((total % 86400) / 3600), minutes = Math.floor((total % 3600) / 60);
       const seconds = total % 60, pad = n => String(n).padStart(2, '0');
-      return days > 0 ? `T-${days}d ${pad(hours)}:${pad(minutes)}:${pad(seconds)}` : `T-${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
+      return days > 0 ? `${days}d ${pad(hours)}h ${pad(minutes)}m ${pad(seconds)}s` : `${pad(hours)}h ${pad(minutes)}m ${pad(seconds)}s`;
     }
     function updateUpcomingNewsCountdown() {
       document.querySelectorAll('[data-news-countdown]').forEach(el => {
