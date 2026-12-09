@@ -51,7 +51,7 @@ export default async function handler(req, res) {
     const params = new URLSearchParams({
       from: fromDate.toISOString(),
       to: toDate.toISOString(),
-      countries: "US,EU,GB,CA,JP,AU,NZ,CH"
+      countries: "US,EU,GB,CA,JP,AU,NZ,CH,CN,IN,KR,SG,ZA,BR,MX,TR,ID,SA,DE,FR,IT,ES,NL,SE,NO,DK"
     });
 
     const response = await fetch(
