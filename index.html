@@ -387,13 +387,8 @@
 
             <div id="move-history-panel" class="hidden mt-3 space-y-2">
               <div class="flex flex-wrap items-center justify-between gap-2">
-                <input id="move-date-picker" type="date" value="2026-12-02" onchange="selectHistoryDate(this.value)" class="rounded-lg border border-white/15 bg-[#090912] px-2.5 py-1 font-mono-num text-[11px] font-bold text-white outline-none focus:border-[var(--accent)]" />
-                <div class="flex flex-wrap gap-1">
-                  <button onclick="selectHistoryDate('2026-12-02')" class="rounded px-2 py-1 text-[10px] font-bold border border-white/10 bg-[#090912] text-gray-300 hover:border-[var(--accent)]">Dec 2</button>
-                  <button onclick="selectHistoryDate('2026-12-01')" class="rounded px-2 py-1 text-[10px] font-bold border border-white/10 bg-[#090912] text-gray-300 hover:border-[var(--accent)]">Dec 1</button>
-                  <button onclick="selectHistoryDate('2026-11-30')" class="rounded px-2 py-1 text-[10px] font-bold border border-white/10 bg-[#090912] text-gray-300 hover:border-[var(--accent)]">Nov 30</button>
-                  <button onclick="selectHistoryDate('2026-11-28')" class="rounded px-2 py-1 text-[10px] font-bold border border-white/10 bg-[#090912] text-gray-300 hover:border-[var(--accent)]">Nov 28</button>
-                </div>
+                <input id="move-date-picker" type="date" onchange="selectHistoryDate(this.value)" class="rounded-lg border border-white/15 bg-[#090912] px-2.5 py-1 font-mono-num text-[11px] font-bold text-white outline-none focus:border-[var(--accent)]" />
+                <div id="move-history-quick-dates" class="flex flex-wrap gap-1"></div>
               </div>
               <div id="move-selected-date-box" class="sub-panel p-2.5 text-xs"></div>
               <div id="move-history-list" class="space-y-1.5 max-h-[155px] overflow-y-auto pr-1"></div>
@@ -959,7 +954,7 @@
 
     // ==================== REAL LIVE + PAST DAYS MARKET MOVE FETCHER ====================
     let moveTab = 'today';
-    let selectedHistDate = '2026-12-02';
+    let selectedHistDate = '';
 
     // Historical values are populated from live provider candles only; no static sample data.
 
