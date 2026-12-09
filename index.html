@@ -1934,10 +1934,11 @@
           info.history = hist;
           info.moveFeed = 'Binance · ' + sym;
           info.price = Number(q.lastPrice);
-          info.chg = Number(q.priceChange);
-          info.pct = Number(q.priceChangePercent);
-          info.low = Number(q.lowPrice);
-          info.high = Number(q.highPrice);
+          const dayOpen = Number(hist[0].open);
+          info.chg = info.price - dayOpen;
+          info.pct = dayOpen ? (info.chg / dayOpen) * 100 : 0;
+          info.low = Number(hist[0].low);
+          info.high = Number(hist[0].high);
         } else {
           let data = null;
           if (sym === 'XAUUSD') {
