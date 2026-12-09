@@ -90,6 +90,10 @@
 
     .app-layer { position: relative; z-index: 1; animation: pageEnter 0.48s cubic-bezier(0.22, 1, 0.36, 1) both; }
     @keyframes pageEnter { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes majorNewsGlow { 0%,100% { border-color: rgba(239,68,68,.34); box-shadow: 0 0 0 rgba(239,68,68,0), inset 0 0 18px rgba(239,68,68,.035); } 50% { border-color: rgba(248,113,113,.82); box-shadow: 0 0 26px rgba(239,68,68,.18), inset 0 0 22px rgba(239,68,68,.08); } }
+    @keyframes majorNewsPulse { 0%,100% { opacity:1; transform:scale(1); } 50% { opacity:.78; transform:scale(1.035); } }
+    .major-news-card { animation: majorNewsGlow 2.8s ease-in-out infinite; }
+    .major-news-card .major-news-tag { animation: majorNewsPulse 1.8s ease-in-out infinite; }
     @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; } .app-layer { animation: none; } }
 
     .font-mono-num {
@@ -1379,15 +1383,17 @@
       const time = d.toLocaleTimeString('en-US', { timeZone: 'Asia/Karachi', hour: 'numeric', minute: '2-digit', hour12: true });
       const date = d.toLocaleDateString('en-US', { timeZone: 'Asia/Karachi', weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' });
       const high = next.impact === 'HIGH';
-      box.innerHTML = `<div class="h-full flex flex-col items-center justify-center gap-3 px-4 py-5 text-center">
+      const major = high && /\\b(CPI|CONSUMER PRICE INDEX|CORE CPI|NON.?FARM|NFP|EMPLOYMENT SITUATION|FOMC|FEDERAL FUNDS RATE|INTEREST RATE DECISION|PCE PRICE INDEX|CORE PCE|GDP|GROSS DOMESTIC PRODUCT)\\b/i.test(next.title);
+      box.innerHTML = `<div class="h-full flex flex-col items-center justify-center gap-3 px-4 py-5 text-center ${major ? 'major-news-card' : ''}">
         <div class="flex flex-wrap items-center justify-center gap-2 text-[10px] font-extrabold tracking-wider">
           <span class="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-gray-200">${next.curr}</span>
           <span class="rounded-full border px-2.5 py-1 ${high ? 'border-red-500/30 bg-red-500/10 text-red-400' : 'border-amber-500/30 bg-amber-500/10 text-amber-300'}">${next.impact} IMPACT</span>
+          ${major ? '<span class="major-news-tag rounded-full border border-red-400/40 bg-red-500/15 px-2.5 py-1 text-red-300">★ MAJOR EVENT</span>' : ''}
           <span class="text-gray-400">${date} · ${time} PKT</span>
         </div>
         <div class="max-w-2xl text-base sm:text-lg font-black leading-snug text-white">${next.title}</div>
-        <div class="text-[10px] font-bold uppercase tracking-[0.22em] text-gray-500">Next economic news in</div>
-        <div data-news-countdown="${next.utcIso}" class="font-mono-num text-3xl sm:text-5xl font-black tracking-tight accent-text">${formatNewsCountdown(next.utcIso)}</div>
+        <div class="text-[10px] font-bold uppercase tracking-[0.22em] ${major ? 'text-red-300' : 'text-gray-500'}">${major ? 'Major market-moving release in' : 'Next economic news in'}</div>
+        <div data-news-countdown="${next.utcIso}" class="font-mono-num text-3xl sm:text-5xl font-black tracking-tight ${major ? 'text-red-300' : 'accent-text'}">${formatNewsCountdown(next.utcIso)}</div>
         <div class="text-[10px] text-gray-500">Countdown refreshes every second · Pakistan Standard Time</div>
       </div>`;
     }
