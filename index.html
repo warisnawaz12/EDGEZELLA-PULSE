@@ -94,6 +94,11 @@
     @keyframes majorNewsPulse { 0%,100% { opacity:1; transform:scale(1); } 50% { opacity:.78; transform:scale(1.035); } }
     .major-news-card { animation: majorNewsGlow 2.8s ease-in-out infinite; }
     .major-news-card .major-news-tag { animation: majorNewsPulse 1.8s ease-in-out infinite; }
+    @keyframes marketDotPulse { 0%,100% { opacity:1; transform:scale(1); box-shadow:0 0 0 0 currentColor; } 50% { opacity:.72; transform:scale(1.16); box-shadow:0 0 0 5px transparent; } }
+    .market-status-dot { display:inline-block; width:8px; height:8px; border-radius:9999px; animation:marketDotPulse 1.8s ease-in-out infinite; }
+    .market-status-open { color:#34d399; border-color:rgba(16,185,129,.3); background:rgba(16,185,129,.07); }
+    .market-status-closed { color:#f87171; border-color:rgba(239,68,68,.32); background:rgba(239,68,68,.08); }
+    .market-status-notice { color:#fbbf24; border-color:rgba(245,158,11,.3); background:rgba(245,158,11,.07); }
     @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; } .app-layer { animation: none; } }
 
     .font-mono-num {
@@ -356,6 +361,7 @@
             </div>
 
             <div id="move-today-panel">
+              <div id="selected-market-status" class="mt-3 rounded-xl border px-3 py-2.5 text-[11px] transition-all duration-300"></div>
               <div class="mt-3 flex flex-wrap items-baseline gap-2.5">
                 <span id="move-card-price" class="font-mono-num text-2xl sm:text-3xl font-black text-white">--</span>
                 <span id="move-card-chg" class="font-mono-num text-xs font-bold text-emerald-400">--</span>
@@ -886,6 +892,7 @@
         }
       });
       setInterval(updateUpcomingNewsCountdown, 1000);
+      setInterval(() => { renderSelectedMarketStatus(); renderHolidayAlerts(); }, 1000);
       setInterval(fetchAllMarketsLive, 15000);
       setInterval(fetchAllBiasData, 15000);
       setInterval(fetchBinanceData, 8000);
@@ -1133,6 +1140,7 @@
     }
 
     function renderSelectedSymbolMoveCard() {
+      renderSelectedMarketStatus();
       const sym = state.activeSymbol;
       const d = SYMBOLS[sym];
       if (!d || !Number.isFinite(d.price) || !d.history || !d.history.length) {
@@ -1321,63 +1329,107 @@
         });
     }
 
-    function renderHolidayAlerts() {
-      const now = new Date();
-      const tzDate = getTzDate(now, state.tz);
-      const todayStr = `${tzDate.getFullYear()}-${String(tzDate.getMonth() + 1).padStart(2, '0')}-${String(tzDate.getDate()).padStart(2, '0')}`;
 
-      const todayHoliday = MARKET_HOLIDAYS.find(h => h.date === todayStr);
-      const nextHoliday = MARKET_HOLIDAYS.find(h => h.date > todayStr) || MARKET_HOLIDAYS[0];
-
-      const card = document.getElementById('holiday-alert-card');
-      if (todayHoliday) {
-        card.innerHTML = `
-          <div>
-            <div class="flex items-center justify-between">
-              <span class="text-[10px] font-extrabold uppercase tracking-wider text-red-400">MARKET HOLIDAY TODAY</span>
-              <span class="rounded-full bg-red-500/20 px-2 py-0.5 text-[10px] font-extrabold text-red-300">${todayHoliday.status}</span>
-            </div>
-            <div class="mt-1.5 text-base font-black text-white">${todayHoliday.name}</div>
-            <div class="mt-1 text-[11px] text-red-300"><strong>Closed:</strong> ${localizeHolidayText(todayHoliday.closedMarkets)}</div>
-            <div class="mt-0.5 text-[11px] text-amber-300"><strong>Early Close:</strong> ${localizeHolidayText(todayHoliday.earlyCloseMarkets)}</div>
-          </div>
-          <div class="mt-2 text-[10px] text-emerald-300"><strong>Open:</strong> ${todayHoliday.openMarkets}</div>
-        `;
-      } else {
-        const diffDays = Math.max(1, Math.ceil((Date.parse(nextHoliday.date) - Date.parse(todayStr)) / 86400000));
-        card.innerHTML = `
-          <div>
-            <div class="flex items-center justify-between">
-              <span class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-400">● MARKETS NORMAL TODAY</span>
-              <span class="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-bold text-gray-200">All Open</span>
-            </div>
-            <div class="mt-2 text-xs text-gray-400">Next Holiday in <strong class="accent-text">${diffDays} days</strong>:</div>
-            <div class="text-sm font-extrabold text-white mt-0.5">${nextHoliday.name} (${nextHoliday.date})</div>
-            <div class="mt-1 text-[10px] text-amber-300 truncate"><strong>Early/Closed:</strong> ${localizeHolidayText(nextHoliday.earlyCloseMarkets)}</div>
-          </div>
-          <div class="mt-2 flex items-center justify-between text-[10px]">
-            <span class="text-emerald-300 truncate">Open: Crypto 24/7</span>
-            <button onclick="switchTab('calendar')" class="accent-text font-bold hover:underline shrink-0">Details →</button>
-          </div>
-        `;
+    // OANDA published hours reference. Time-zone conversion applies DST automatically.
+    const MARKET_HOURS = {
+      XAUUSD: { name:'Gold / XAUUSD', zone:'America/New_York', openMin:1085, closeMin:1019, breakStart:1019, breakEnd:1085, schedule:'OANDA metals CFD schedule' },
+      USOIL: { name:'WTI Oil', zone:'America/New_York', openMin:1081, closeMin:1019, breakStart:1019, breakEnd:1081, schedule:'OANDA WTI CFD schedule' },
+      EURUSD: { name:'Forex', zone:'America/New_York', openMin:1025, closeMin:1019, breakStart:1019, breakEnd:1025, schedule:'OANDA FX schedule' },
+      USTEC: { name:'US Nasdaq 100', zone:'America/Chicago', openMin:1021, closeMin:959, breakStart:959, breakEnd:1021, schedule:'OANDA US index CFD schedule' },
+      US30: { name:'US Wall Street 30', zone:'America/Chicago', openMin:1021, closeMin:959, breakStart:959, breakEnd:1021, schedule:'OANDA US index CFD schedule' }
+    };
+    const US_EQUITY_HOLIDAYS = [
+      {date:'2026-12-24',name:'Christmas Eve',status:'EARLY CLOSE',closeEt:'1:00 PM'},
+      {date:'2026-12-25',name:'Christmas Day',status:'CLOSED'},
+      {date:'2027-01-01',name:"New Year's Day",status:'CLOSED'},
+      {date:'2027-01-18',name:'Martin Luther King Jr. Day',status:'CLOSED'},
+      {date:'2027-02-15',name:"Washington's Birthday",status:'CLOSED'},
+      {date:'2027-03-26',name:'Good Friday',status:'CLOSED'},
+      {date:'2027-05-31',name:'Memorial Day',status:'CLOSED'},
+      {date:'2027-06-18',name:'Juneteenth (observed)',status:'CLOSED'},
+      {date:'2027-07-05',name:'Independence Day (observed)',status:'CLOSED'},
+      {date:'2027-09-06',name:'Labor Day',status:'CLOSED'},
+      {date:'2027-11-25',name:'Thanksgiving Day',status:'CLOSED'},
+      {date:'2027-11-26',name:'Day after Thanksgiving',status:'EARLY CLOSE',closeEt:'1:00 PM'},
+      {date:'2027-12-24',name:'Christmas Day (observed)',status:'CLOSED'},
+      {date:'2028-01-17',name:'Martin Luther King Jr. Day',status:'CLOSED'},
+      {date:'2028-02-21',name:"Washington's Birthday",status:'CLOSED'},
+      {date:'2028-04-14',name:'Good Friday',status:'CLOSED'},
+      {date:'2028-05-29',name:'Memorial Day',status:'CLOSED'},
+      {date:'2028-06-19',name:'Juneteenth',status:'CLOSED'},
+      {date:'2028-07-03',name:'Independence Day Eve',status:'EARLY CLOSE',closeEt:'1:00 PM'},
+      {date:'2028-07-04',name:'Independence Day',status:'CLOSED'},
+      {date:'2028-09-04',name:'Labor Day',status:'CLOSED'},
+      {date:'2028-11-23',name:'Thanksgiving Day',status:'CLOSED'},
+      {date:'2028-11-24',name:'Day after Thanksgiving',status:'EARLY CLOSE',closeEt:'1:00 PM'},
+      {date:'2028-12-25',name:'Christmas Day',status:'CLOSED'}
+    ];
+    function getZonedParts(date, zone) {
+      const arr = new Intl.DateTimeFormat('en-US',{timeZone:zone,weekday:'short',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(date);
+      const o={}; arr.forEach(x=>{if(x.type!=='literal')o[x.type]=x.value;});
+      o.weekdayNum=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].indexOf(o.weekday);
+      o.minutes=Number(o.hour)*60+Number(o.minute); o.iso=o.year+'-'+o.month+'-'+o.day; return o;
+    }
+    function zonedWallToUtc(y,m,d,h,mi,zone) {
+      const wall=Date.UTC(y,m-1,d,h,mi), probe=new Date(wall);
+      const p=getZonedParts(probe,zone);
+      const represented=Date.UTC(Number(p.year),Number(p.month)-1,Number(p.day),Number(p.hour),Number(p.minute));
+      return new Date(wall-(represented-wall));
+    }
+    function formatPkt(date) {
+      return date.toLocaleString('en-US',{timeZone:'Asia/Karachi',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',hour12:true})+' PKT';
+    }
+    function getSelectedMarketStatus(symbol,now=new Date()) {
+      if(symbol==='BTCUSDT'||symbol==='ETHUSDT')return {state:'OPEN',title:'CRYPTO MARKET OPEN',detail:'24/7 trading · Weekend trading available',icon:'🟢'};
+      const c=MARKET_HOURS[symbol]; if(!c)return {state:'NOTICE',title:'SCHEDULE NOT AVAILABLE',detail:'Check the broker instrument specification.',icon:'🟠'};
+      const p=getZonedParts(now,c.zone), holiday=US_EQUITY_HOLIDAYS.find(h=>h.date===p.iso);
+      if((symbol==='USTEC'||symbol==='US30')&&holiday) {
+        if(holiday.status==='CLOSED')return {state:'CLOSED',title:'US CASH MARKET HOLIDAY',detail:holiday.name+' · Index CFD hours may vary by broker.',icon:'🔴'};
+        const close=zonedWallToUtc(Number(p.year),Number(p.month),Number(p.day),13,0,'America/New_York');
+        if(now>=close)return {state:'CLOSED',title:'EARLY CLOSE REACHED',detail:holiday.name+' · Cash market closed at 1:00 PM ET / '+formatPkt(close),icon:'🔴'};
+        return {state:'EARLY',title:'EARLY CLOSE TODAY',detail:holiday.name+' · Cash market closes 1:00 PM ET / '+formatPkt(close)+'. CFD hours may vary.',icon:'🟠'};
       }
+      const day=p.weekdayNum, mins=p.minutes;
+      if(day===6||(day===0&&mins<c.openMin)||(day===5&&mins>=c.closeMin)) {
+        let add=day===6?1:day===5?2:0;
+        const base=new Date(Date.UTC(Number(p.year),Number(p.month)-1,Number(p.day)+add));
+        const open=zonedWallToUtc(base.getUTCFullYear(),base.getUTCMonth()+1,base.getUTCDate(),Math.floor(c.openMin/60),c.openMin%60,c.zone);
+        return {state:'CLOSED',title:'WEEKEND · MARKET CLOSED',detail:'Next scheduled open: '+formatPkt(open),icon:'🔴'};
+      }
+      if(day>=1&&day<=4&&mins>=c.breakStart&&mins<c.breakEnd) {
+        const reopen=zonedWallToUtc(Number(p.year),Number(p.month),Number(p.day),Math.floor(c.breakEnd/60),c.breakEnd%60,c.zone);
+        return {state:'CLOSED',title:'DAILY MARKET BREAK',detail:'Trading pause · Reopens '+formatPkt(reopen),icon:'🔴'};
+      }
+      if(holiday)return {state:'NOTICE',title:'US MARKET HOLIDAY',detail:holiday.name+' · '+(symbol==='EURUSD'?'Forex remains scheduled to trade; liquidity may be thinner.':'Holiday CFD hours may vary by broker.'),icon:'🟠'};
+      return {state:'OPEN',title:'MARKET OPEN',detail:c.schedule+' · Weekly schedule auto-adjusts for daylight saving.',icon:'🟢'};
+    }
+    function renderSelectedMarketStatus() {
+      const el=document.getElementById('selected-market-status'); if(!el)return;
+      const st=getSelectedMarketStatus(state.activeSymbol), cls=st.state==='OPEN'?'market-status-open':st.state==='CLOSED'?'market-status-closed':'market-status-notice';
+      const dot=st.state==='OPEN'?'<span class="market-status-dot bg-emerald-400"></span>':st.state==='CLOSED'?'<span class="market-status-dot bg-red-400"></span>':'<span class="market-status-dot bg-amber-400"></span>';
+      el.className='mt-3 rounded-xl border px-3 py-2.5 text-[11px] transition-all duration-300 '+cls;
+      el.innerHTML='<div class="flex items-center justify-between gap-2"><strong class="flex items-center gap-2">'+dot+st.icon+' '+st.title+'</strong><span class="font-mono-num text-[10px] opacity-80">PKT</span></div><div class="mt-1 opacity-90">'+st.detail+'</div>';
+    }
 
-      document.getElementById('full-holidays-grid').innerHTML = MARKET_HOLIDAYS.map(h => {
-        const isToday = h.date === todayStr;
-        const badgeCls = h.status === 'CLOSED' ? 'bg-red-500/15 text-red-400' : 'bg-amber-500/15 text-amber-400';
-        return `
-          <div class="sub-panel p-4 space-y-1.5 ${isToday ? 'accent-border' : ''}">
-            <div class="flex items-center justify-between">
-              <span class="font-mono-num text-xs font-extrabold accent-text">${h.date}</span>
-              <span class="rounded px-2 py-0.5 text-[9px] font-extrabold ${badgeCls}">${h.status}</span>
-            </div>
-            <div class="text-sm font-extrabold text-white">${h.name}</div>
-            <div class="text-[11px] text-red-300"><strong>Closed:</strong> ${localizeHolidayText(h.closedMarkets)}</div>
-            <div class="text-[11px] text-amber-300"><strong>Early Close:</strong> ${localizeHolidayText(h.earlyCloseMarkets)}</div>
-            <div class="text-[11px] text-emerald-300"><strong>Still Open:</strong> ${h.openMarkets}</div>
-          </div>
-        `;
+
+    function renderHolidayAlerts() {
+      const now=new Date(), p=getZonedParts(now,'America/New_York');
+      const st=getSelectedMarketStatus(state.activeSymbol,now);
+      const cls=st.state==='OPEN'?'market-status-open':st.state==='CLOSED'?'market-status-closed':'market-status-notice';
+      const dot=st.state==='OPEN'?'<span class="market-status-dot bg-emerald-400"></span>':st.state==='CLOSED'?'<span class="market-status-dot bg-red-400"></span>':'<span class="market-status-dot bg-amber-400"></span>';
+      const next=US_EQUITY_HOLIDAYS.find(h=>h.date>=p.iso);
+      document.getElementById('holiday-alert-card').innerHTML='<div class="rounded-xl border p-3 '+cls+'"><div class="flex items-center gap-2 text-[11px] font-extrabold">'+dot+st.title+'</div><div class="mt-1 text-sm font-black text-white">'+(SYMBOLS[state.activeSymbol]?.name||state.activeSymbol)+'</div><div class="mt-1 text-[11px]">'+st.detail+'</div></div><div class="mt-3 flex items-center justify-between gap-2 text-[10px]"><span class="text-gray-400">'+(next?'Next US equity calendar: '+next.name+' · '+next.date:'US equity calendar update pending')+'</span><span class="text-emerald-300">PKT · AM/PM</span></div><div class="mt-2 text-[9px] text-gray-500">OANDA published weekly hours + official NYSE/Nasdaq calendar. CFD holiday hours may differ by broker.</div>';
+      const grid=document.getElementById('full-holidays-grid');
+      if(grid)grid.innerHTML=US_EQUITY_HOLIDAYS.filter(h=>h.date>=p.iso).slice(0,12).map(h=>{
+        let close='';
+        if(h.status==='EARLY CLOSE'){
+          const parts=h.closeEt.split(' '),hm=parts[0].split(':').map(Number),hour=hm[0]%12+(parts[1]==='PM'?12:0);
+          close=' · '+formatPkt(zonedWallToUtc(Number(h.date.slice(0,4)),Number(h.date.slice(5,7)),Number(h.date.slice(8,10)),hour,hm[1],'America/New_York'));
+        }
+        const early=h.status==='EARLY CLOSE';
+        return '<div class="sub-panel p-4 space-y-1.5"><div class="flex items-center justify-between"><span class="font-mono-num text-xs font-extrabold accent-text">'+h.date+'</span><span class="rounded px-2 py-0.5 text-[9px] font-extrabold '+(early?'bg-amber-500/15 text-amber-400':'bg-red-500/15 text-red-400')+'">'+h.status+'</span></div><div class="text-sm font-extrabold text-white">'+h.name+'</div><div class="text-[11px] '+(early?'text-amber-300':'text-red-300')+'">'+(early?'US cash market closes at '+h.closeEt+' ET'+close:'US cash equity market closed all day')+'</div><div class="text-[10px] text-gray-500">NYSE / Nasdaq calendar · Other CFD hours can vary.</div></div>';
       }).join('');
+      renderSelectedMarketStatus();
     }
 
     // ==================== LIVE UPCOMING NEWS WIDGET ====================
