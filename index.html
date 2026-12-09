@@ -957,38 +957,7 @@
     let moveTab = 'today';
     let selectedHistDate = '2026-12-02';
 
-    const VERIFIED_BASELINES = {
-      XAUUSD: [
-        { iso: '2026-12-02', dateStr: 'Dec 2', open: 3637.89, high: 3674.50, low: 3628.20, close: 3660.76, chg: 22.87, pct: 0.63 },
-        { iso: '2026-12-01', dateStr: 'Dec 1', open: 3627.33, high: 3667.20, low: 3566.18, close: 3637.89, chg: 10.56, pct: 0.29 },
-        { iso: '2026-11-30', dateStr: 'Nov 30', open: 3612.40, high: 3641.10, low: 3598.00, close: 3627.33, chg: 14.93, pct: 0.41 },
-        { iso: '2026-11-28', dateStr: 'Nov 28', open: 3601.50, high: 3625.00, low: 3589.00, close: 3612.40, chg: 10.90, pct: 0.30 }
-      ],
-      USTEC: [
-        { iso: '2026-12-02', dateStr: 'Dec 2', open: 27523.77, high: 27590.00, low: 27280.00, close: 27337.20, chg: -186.57, pct: -0.68 },
-        { iso: '2026-12-01', dateStr: 'Dec 1', open: 27066.40, high: 27560.00, low: 27020.00, close: 27523.77, chg: 457.37, pct: 1.69 },
-        { iso: '2026-11-30', dateStr: 'Nov 30', open: 27140.00, high: 27210.00, low: 26980.00, close: 27066.40, chg: -73.60, pct: -0.27 }
-      ],
-      US30: [
-        { iso: '2026-12-02', dateStr: 'Dec 2', open: 50935.33, high: 51460.00, low: 50880.00, close: 51147.20, chg: 211.87, pct: 0.42 },
-        { iso: '2026-12-01', dateStr: 'Dec 1', open: 50823.50, high: 51040.00, low: 50740.00, close: 50935.33, chg: 111.83, pct: 0.22 },
-        { iso: '2026-11-30', dateStr: 'Nov 30', open: 50910.00, high: 51020.00, low: 50750.00, close: 50823.50, chg: -86.50, pct: -0.17 }
-      ],
-      USOIL: [
-        { iso: '2026-12-02', dateStr: 'Dec 2', open: 86.90, high: 88.40, low: 86.45, close: 88.29, chg: 1.39, pct: 1.60 },
-        { iso: '2026-12-01', dateStr: 'Dec 1', open: 85.46, high: 87.20, low: 85.10, close: 86.90, chg: 1.44, pct: 1.68 },
-        { iso: '2026-11-30', dateStr: 'Nov 30', open: 85.90, high: 86.40, low: 84.95, close: 85.46, chg: -0.44, pct: -0.51 }
-      ],
-      EURUSD: [
-        { iso: '2026-12-02', dateStr: 'Dec 2', open: 1.08575, high: 1.08716, low: 1.08350, close: 1.08434, chg: -0.00141, pct: -0.13 },
-        { iso: '2026-12-01', dateStr: 'Dec 1', open: 1.08390, high: 1.08650, low: 1.08310, close: 1.08575, chg: 0.00185, pct: 0.17 },
-        { iso: '2026-11-30', dateStr: 'Nov 30', open: 1.08510, high: 1.08590, low: 1.08280, close: 1.08390, chg: -0.00120, pct: -0.11 }
-      ]
-    };
-
-    Object.entries(VERIFIED_BASELINES).forEach(([sym, hist]) => {
-      if (SYMBOLS[sym] && !SYMBOLS[sym].history.length) SYMBOLS[sym].history = hist;
-    });
+    // Historical values are populated from live provider candles only; no static sample data.
 
     function setMoveTab(tab) {
       moveTab = tab;
@@ -1136,12 +1105,6 @@
         ...Object.entries(SYMBOLS).map(async ([sym, info]) => {
           if (!info.yahooSym) return;
           let data = sym === 'XAUUSD' ? (await fetchYahooHistory('XAUUSD=X') || await fetchYahooHistory(info.yahooSym)) : await fetchYahooHistory(info.yahooSym);
-          if ((!data || data.price == null) && sym === 'XAUUSD') {
-            const gHist = await fetchBinanceDailyHistory('PAXGUSDT');
-            if (gHist && gHist.length) {
-              data = { price: gHist[0].close, chg: gHist[0].chg, pct: gHist[0].pct, low: gHist[0].low, high: gHist[0].high, history: gHist };
-            }
-          }
           if (data && data.price != null) {
             info.price = Number(data.price.toFixed(info.decimals));
             info.chg = Number(data.chg.toFixed(info.decimals));
