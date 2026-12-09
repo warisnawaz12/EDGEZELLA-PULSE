@@ -1405,7 +1405,7 @@
     let ALL_LIVE_EVENTS = [];
     let calViewYear = new Date().getFullYear();
     let calViewMonth = new Date().getMonth();
-    let selectedCalIso = new Date().toISOString().slice(0, 10);
+    let selectedCalIso = (() => { const p = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Karachi', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date()); const v = t => p.find(x => x.type === t).value; return `${v('year')}-${v('month')}-${v('day')}`; })();
     let calMode = 'date'; // 'date' | 'group'
 
     function getEventIsoInTz(utcIso) {
