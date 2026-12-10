@@ -36,7 +36,7 @@ export default async function handler(req, res) {
           const joined = cells.join(" | ");
           const actionIndex = cells.findIndex(x => /^(close|open)$/i.test(x));
           if (actionIndex >= 0) {
-            if (cells[0] && !/^(instrument\(s\)|instrument|day)$/i.test(cells[0])) carriedInstrument = cells[0];
+            if (cells[0] && !/^(close|open|instrument\(s\)|instrument|day)$/i.test(cells[0])) carriedInstrument = cells[0];
             const action = cells[actionIndex].toUpperCase();
             const dateCell = cells[actionIndex + 1] || "";
             const timeCell = cells[actionIndex + 2] || "";
