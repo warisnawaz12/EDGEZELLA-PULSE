@@ -87,9 +87,9 @@ export default async function handler(req, res) {
   if (exnessHtml) {
     exnessChanges = parseRows(exnessHtml, "exness");
     const text = clean(exnessHtml);
-    const dateMatches = [...text.matchAll(/([A-Za-z][A-Za-z’'() /,-]+?)\s+(\\d{2}\\.\\d{2}\\.\\d{4})/g)];
+    const dateMatches = [...text.matchAll(/([A-Za-z][A-Za-z’'() /,-]+?)\s+(\d{2}\.\d{2}\.\d{4})/g)];
     exnessHolidayDates = dateMatches.map(m => ({ name:m[1].trim(), date:parseExnessDate(m[2]) })).filter(x => x.date);
-    const updated = text.match(/Updated\s+([A-Za-z]+\s+\\d{1,2},\s+\\d{4}\s+\\d{2}:\\d{2})/i);
+    const updated = text.match(/Updated\s+([A-Za-z]+\s+\d{1,2},\s+\d{4}\s+\d{2}:\d{2})/i);
     sources.exness = { status:"LIVE", url:EXNESS_URL, fetchedFrom:exnessFetchedFrom, articleUpdated:exnessArticleUpdated || (updated ? updated[1] : null), instrumentChangesFound:exnessChanges.length };
   } else {
     sources.exness = { status:"UNAVAILABLE", url:EXNESS_URL, fallbackUrl:EXNESS_API_URL, reason:"Both official Help Center page and public article API could not be fetched." };
