@@ -1650,7 +1650,7 @@
       const time = d.toLocaleTimeString('en-US', { timeZone: 'Asia/Karachi', hour: 'numeric', minute: '2-digit', hour12: true });
       const date = d.toLocaleDateString('en-US', { timeZone: 'Asia/Karachi', weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' });
       const high = next.impact === 'HIGH';
-      const major = high && (next.major === true || /\b(CPI|CONSUMER PRICE INDEX|CORE CPI|CORE INFLATION RATE|NON.?FARM|NFP|EMPLOYMENT SITUATION|FOMC|FEDERAL FUNDS RATE|INTEREST RATE DECISION|PCE PRICE INDEX|CORE PCE|PERSONAL CONSUMPTION EXPENDITURES|PRODUCER PRICE INDEX|PPI|RETAIL SALES|AVERAGE HOURLY EARNINGS|GDP)\b/i.test(next.title));
+      const major = high && next.major === true;
       box.innerHTML = `<div class="h-full flex flex-col items-center justify-center gap-3 px-4 py-5 text-center ${high ? 'high-news-card' : ''} ${major ? 'major-news-card' : ''}">
         <div class="flex flex-wrap items-center justify-center gap-2 text-[10px] font-extrabold tracking-wider">
           <span class="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-gray-200">${next.curr}</span>
