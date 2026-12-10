@@ -1742,14 +1742,19 @@
         if (!j || !j.ok || !Array.isArray(j.events)) return false;
         const prefix = `${y}-${String(m + 1).padStart(2, '0')}-`;
         const retained = ALL_LIVE_EVENTS.filter(ev => !getEventIsoInTz(ev.utcIso).startsWith(prefix));
-        const merged = new Map(retained.map(e => [`${e.utcIso}|${e.title}`, e]));
-        j.events.forEach(e => { if (e && e.utcIso && e.title) merged.set(`${e.utcIso}|${e.title}`, e); });
+        const merged = new Map(retained.map(e => [`${e.utcIso}|${e.curr}|${e.title}`, e]));
+        j.events.forEach(e => {
+          if (e && e.utcIso && e.title && getEventIsoInTz(e.utcIso).startsWith(prefix)) {
+            merged.set(`${e.utcIso}|${e.curr}|${e.title}`, e);
+          }
+        });
         ALL_LIVE_EVENTS = Array.from(merged.values()).sort((a, b) => Date.parse(a.utcIso) - Date.parse(b.utcIso));
         const status = document.getElementById('news-sync-status');
         const highCount = ALL_LIVE_EVENTS.filter(e => e.impact === 'HIGH').length;
         const medCount = ALL_LIVE_EVENTS.filter(e => e.impact === 'MED').length;
         const syncedAt = j.updatedAt ? new Date(j.updatedAt).toLocaleTimeString('en-US',{timeZone:'Asia/Karachi',hour:'numeric',minute:'2-digit',hour12:true}) : '--';
-        if (status) status.textContent = `● MANUAL SCHEDULE · ${ALL_LIVE_EVENTS.length} events · HIGH ${highCount} · MED ${medCount} · checked ${syncedAt} PKT`;
+        const sourceLabel = j.forexFactoryUpdated ? 'FOREX FACTORY + FUTURE SCHEDULE' : 'FUTURE SCHEDULE · FF FEED OFFLINE';
+        if (status) status.textContent = `● ${sourceLabel} · ${ALL_LIVE_EVENTS.length} events · HIGH ${highCount} · MED ${medCount} · checked ${syncedAt} PKT`;
         renderCleanCalendar(); renderTerminalUpcomingStrip();
         return true;
       } catch (e) { return false; }
@@ -1817,18 +1822,14 @@
     }
 
     async function fetchLiveNews(manual = false) {
-      const pktNow = getTzDate(new Date(), state.tz), y = pktNow.getFullYear(), m = pktNow.getMonth();
-      const results = [];
-      // Load the full manually maintained four-month window, month by month.
-      for (let offset = 0; offset < 4; offset++) {
-        results.push(await fetchLiveNewsForMonth(y, m + offset));
-      }
+      const pktNow = getTzDate(new Date(), state.tz);
+      const loaded = await fetchLiveNewsForMonth(pktNow.getFullYear(), pktNow.getMonth());
       const status = document.getElementById('news-sync-status');
-      if (status && !results.some(Boolean)) status.textContent = '● Manual calendar unavailable · Retrying';
+      if (!loaded && status) status.textContent = '● Calendar feed unavailable · Retrying';
       renderCleanCalendar();
       renderTerminalUpcomingStrip();
-      if (manual) openToast(results.some(Boolean) ? 'Four-month manual economic calendar loaded.' : 'Manual calendar is temporarily unavailable.');
-      return results.some(Boolean);
+      if (manual) openToast(loaded ? 'Forex Factory calendar refreshed.' : 'Calendar feed is temporarily unavailable.');
+      return loaded;
     }
 
     function renderMonthlyNewsGrid() {
