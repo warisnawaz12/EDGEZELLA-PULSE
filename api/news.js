@@ -50,6 +50,7 @@ export default async function handler(req, res) {
     ["USD","EUR","GBP","JPY","CAD","AUD","CHF","NZD","CNY"].includes(String(ev.currency || "").toUpperCase());
   const isMajorHighImpact = (title = "") => !isKnownMediumRelease(title) && /(?:\bcore\s+)?(?:CPI\b|consumer price index|inflation rate)|\bPCE\b|personal consumption expenditures|non[- ]?farm payroll|nonfarm employment|employment situation|average hourly earnings|producer price index|\bPPI\b|retail sales|unemployment rate|initial jobless claims|ISM manufacturing PMI|GDP(?:\s+(?:q\/?q|y\/?y|growth|advance|preliminary))?|FOMC|federal funds rate|interest rate decision|policy rate decision|monetary policy decision|central bank rate decision|ECB rate decision|BoE rate decision|BoJ rate decision|RBA rate decision|BoC rate decision|SNB rate decision/i.test(title);
   const classifyImpact = (ev) => {
+    if (isKnownLowRelease(ev)) return null;
     const sourceImportance = Number(ev.importance);
     if (isKnownMediumRelease(ev.title)) return { impact:"MED", reason:"Known medium-tier release" };
     if (sourceImportance >= 2) return { impact:"HIGH", reason:"Calendar provider: high" };
