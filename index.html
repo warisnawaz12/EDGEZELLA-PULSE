@@ -1822,13 +1822,30 @@
     }
 
     async function fetchLiveNews(manual = false) {
-      const pktNow = getTzDate(new Date(), state.tz);
-      const loaded = await fetchLiveNewsForMonth(pktNow.getFullYear(), pktNow.getMonth());
-      const status = document.getElementById('news-sync-status');
-      if (!loaded && status) status.textContent = '● Calendar feed unavailable · Retrying';
+      if (!location.protocol.startsWith('http')) return false;
+      let loaded = false;
+      try {
+        const r = await fetchWithTimeout('/api/news', 12000);
+        if (!r || !r.ok) throw new Error('Calendar API unavailable');
+        const j = await r.json();
+        if (!j || !j.ok || !Array.isArray(j.events)) throw new Error('Invalid calendar response');
+        ALL_LIVE_EVENTS = j.events
+          .filter(e => e && e.utcIso && e.title && ['HIGH', 'MED'].includes(e.impact))
+          .sort((a, b) => Date.parse(a.utcIso) - Date.parse(b.utcIso));
+        const highCount = ALL_LIVE_EVENTS.filter(e => e.impact === 'HIGH').length;
+        const medCount = ALL_LIVE_EVENTS.filter(e => e.impact === 'MED').length;
+        const syncedAt = j.updatedAt ? new Date(j.updatedAt).toLocaleTimeString('en-US', {timeZone:'Asia/Karachi',hour:'numeric',minute:'2-digit',hour12:true}) : '--';
+        const status = document.getElementById('news-sync-status');
+        const sourceLabel = j.forexFactoryUpdated ? 'FOREX FACTORY + FUTURE SCHEDULE' : 'FUTURE SCHEDULE · FF FEED OFFLINE';
+        if (status) status.textContent = `● ${sourceLabel} · ${ALL_LIVE_EVENTS.length} events · HIGH ${highCount} · MED ${medCount} · checked ${syncedAt} PKT`;
+        loaded = true;
+      } catch (error) {
+        const status = document.getElementById('news-sync-status');
+        if (status) status.textContent = '● Calendar feed unavailable · Retrying';
+      }
       renderCleanCalendar();
       renderTerminalUpcomingStrip();
-      if (manual) openToast(loaded ? 'Forex Factory calendar refreshed.' : 'Calendar feed is temporarily unavailable.');
+      if (manual) openToast(loaded ? 'Four-month calendar refreshed.' : 'Calendar feed is temporarily unavailable.');
       return loaded;
     }
 
