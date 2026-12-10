@@ -1725,6 +1725,12 @@
       renderCleanCalendar();
     }
 
+    // Fetch the current calendar month using the selected display timezone (PKT by default).
+    async function fetchLiveNews() {
+      const tzNow = getTzDate(new Date(), state.tz || 'PKT');
+      return fetchLiveNewsForMonth(tzNow.getFullYear(), tzNow.getMonth());
+    }
+
     async function fetchLiveNewsForMonth(y, m) {
       if (!location.protocol.startsWith('http')) return false;
       const normalized = new Date(Date.UTC(y, m, 1));
