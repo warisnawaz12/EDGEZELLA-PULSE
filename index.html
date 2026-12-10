@@ -528,15 +528,11 @@
           <div>
             <div class="text-[11px] font-bold uppercase tracking-wider accent-text">FOREX, MACRO NEWS &amp; HOLIDAYS · AUTO-UPDATED</div>
             <h1 class="text-xl sm:text-2xl font-black text-white mt-0.5">Economic News &amp; Market Holidays</h1>
-            <p class="text-xs text-gray-400 mt-0.5">Live economic events and impact ratings from the embedded calendar. Times are set to Pakistan time (PKT).</p>
+            <p class="text-xs text-gray-400 mt-0.5">Official TradingView Economic Calendar · All impact levels · Pakistan Standard Time (PKT).</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <span id="news-sync-status" class="rounded-full bg-emerald-500/15 px-3 py-1 text-[10px] font-bold text-emerald-400">Syncing Official News...</span>
-            <button onclick="fetchLiveNews(true)" class="rounded-xl border border-white/15 bg-[#090912] px-3 py-1.5 text-xs font-bold text-gray-200 hover:border-[var(--accent)]">↻ Live News</button>
-            <div class="flex items-center gap-1.5 rounded-xl border border-white/10 bg-[#090912] p-1">
-              <button id="cal-view-clean" onclick="setCalView('clean')" class="rounded-lg px-3.5 py-1.5 text-xs font-bold">Clean Trader View</button>
-              <button id="cal-view-tv" onclick="setCalView('tv')" class="rounded-lg px-3.5 py-1.5 text-xs font-bold accent-btn">Live Economic Calendar · PKT</button>
-            </div>
+            <span class="rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3 py-1 text-[10px] font-bold text-emerald-300">● TRADINGVIEW OFFICIAL DATA</span>
+            <span class="rounded-full border border-white/10 bg-[#090912] px-3 py-1 text-[10px] font-bold text-gray-300">TIMEZONE: PKT (UTC+5)</span>
           </div>
         </div>
 
@@ -894,7 +890,7 @@
       fetchHolidayCalendar(true);
       renderTerminalUpcomingStrip();
       renderCleanCalendar();
-      setCalView('clean');
+      setCalView('tv');
       renderSessions();
       calculateLotSize();
       updateClockAndCountdown();
@@ -903,8 +899,7 @@
       setInterval(updateClockAndCountdown, 1000);
       fetchAllMarketsLive();
       fetchAllBiasData();
-      fetchLiveNews();
-      setInterval(fetchLiveNews, 2 * 60 * 1000);
+      // Economic events are rendered only by TradingView's official embedded calendar.
       // Keep the calendar rolling across month/year boundaries while the page stays open.
       let lastEconomicPeriod = '';
       const refreshEconomicPeriod = () => {
@@ -921,7 +916,6 @@
             calMode = 'date';
             renderCleanCalendar();
           }
-          fetchLiveNews();
         }
         lastEconomicPeriod = period;
       };
@@ -2063,6 +2057,8 @@
 
     function mountLiveCalendar() {
       const box = document.getElementById('tv-live-calendar-container');
+      if (!box || box.dataset.mounted === 'true') return;
+      box.dataset.mounted = 'true';
       box.innerHTML = '';
       const script = document.createElement('script');
       script.type = 'text/javascript';
@@ -2075,7 +2071,6 @@
         height: '100%',
         locale: 'en',
         importanceFilter: '-1,0,1',
-        countryFilter: 'us,eu,gb,jp,ca,au,ch,nz',
         timeZone: 'Asia/Karachi'
       });
       box.appendChild(script);
