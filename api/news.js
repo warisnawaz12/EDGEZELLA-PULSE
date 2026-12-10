@@ -41,6 +41,13 @@ export default async function handler(req, res) {
 
   // Preserve the provider's impact labels; promote only explicitly named major releases.
   const isKnownMediumRelease = (title = "") => /\bGDP\s*3[- ]Month\s*Avg\b/i.test(title);
+  // Peru's policy-rate decision is locally relevant but independently rated LOW;
+  // exclude it from the HIGH/MED feed for globally tradable instruments.
+  const isKnownLowRelease = (ev) =>
+    (String(ev.currency || "").toUpperCase() === "PEN" || String(ev.country || "").toUpperCase() === "PE") &&
+    /interest rate decision|policy rate decision|central bank rate decision/i.test(ev.title || "");
+  const isGlobalMajorCurrency = (ev) =>
+    ["USD","EUR","GBP","JPY","CAD","AUD","CHF","NZD","CNY"].includes(String(ev.currency || "").toUpperCase());
   const isMajorHighImpact = (title = "") => !isKnownMediumRelease(title) && /(?:\bcore\s+)?(?:CPI\b|consumer price index|inflation rate)|\bPCE\b|personal consumption expenditures|non[- ]?farm payroll|nonfarm employment|employment situation|average hourly earnings|producer price index|\bPPI\b|retail sales|unemployment rate|initial jobless claims|ISM manufacturing PMI|GDP(?:\s+(?:q\/?q|y\/?y|growth|advance|preliminary))?|FOMC|federal funds rate|interest rate decision|policy rate decision|monetary policy decision|central bank rate decision|ECB rate decision|BoE rate decision|BoJ rate decision|RBA rate decision|BoC rate decision|SNB rate decision/i.test(title);
   const classifyImpact = (ev) => {
     const sourceImportance = Number(ev.importance);
@@ -107,7 +114,7 @@ export default async function handler(req, res) {
         impact: classification.impact,
         impactReason: classification.reason,
         sourceImportance: Number.isFinite(Number(ev.importance)) ? Number(ev.importance) : null,
-        major: classification.impact === "HIGH" && isMajorHighImpact(ev.title),
+        major: classification.impact === "HIGH" && isGlobalMajorCurrency(ev) && isMajorHighImpact(ev.title),
         title: ev.title,
         actual: formatValue(ev.actual, ev.unit, ev.scale),
         fcst: formatValue(ev.forecast, ev.unit, ev.scale),
