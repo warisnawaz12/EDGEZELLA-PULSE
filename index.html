@@ -536,6 +536,14 @@
           </div>
         </div>
 
+        <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2">
+            <button id="cal-view-tv" onclick="setCalView('tv')" class="rounded-lg px-3.5 py-1.5 text-xs font-bold accent-btn">TradingView Calendar</button>
+            <button id="cal-view-clean" onclick="setCalView('clean')" class="rounded-lg px-3.5 py-1.5 text-xs font-bold text-gray-300 hover:text-white">EDGEZELLA Calendar</button>
+          </div>
+          <span id="news-sync-status" class="text-[10px] text-gray-400">Connecting to live economic calendar…</span>
+        </div>
+
         <div id="cal-clean-panel" class="hidden mt-4 space-y-5">
           <!-- Pro Monthly Economic News Calendar (Dec 2026 / Jan 2027 / Feb 2027) -->
           <div id="cal-monthly-box" class="sub-panel p-4 space-y-3">
@@ -1675,10 +1683,12 @@
       state.calView = view;
       document.getElementById('cal-clean-panel').classList.toggle('hidden', view !== 'clean');
       document.getElementById('cal-tv-panel').classList.toggle('hidden', view !== 'tv');
-      document.getElementById('cal-view-clean').className = view === 'clean'
+      const cleanButton = document.getElementById('cal-view-clean');
+      const tvButton = document.getElementById('cal-view-tv');
+      if (cleanButton) cleanButton.className = view === 'clean'
         ? 'rounded-lg px-3.5 py-1.5 text-xs font-bold accent-btn'
         : 'rounded-lg px-3.5 py-1.5 text-xs font-bold text-gray-300 hover:text-white';
-      document.getElementById('cal-view-tv').className = view === 'tv'
+      if (tvButton) tvButton.className = view === 'tv'
         ? 'rounded-lg px-3.5 py-1.5 text-xs font-bold accent-btn'
         : 'rounded-lg px-3.5 py-1.5 text-xs font-bold text-gray-300 hover:text-white';
       // Do not initialize the TradingView iframe while its parent tab is display:none.
