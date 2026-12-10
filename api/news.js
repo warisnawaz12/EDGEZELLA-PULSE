@@ -39,23 +39,23 @@ export default async function handler(req, res) {
     });
   }
 
-  // Preserve the provider's impact labels; promote only explicitly named major releases.
-  const isKnownMediumRelease = (title = "") => /\bGDP\s*3[- ]Month\s*Avg\b/i.test(title);
-  // Peru's policy-rate decision is locally relevant but independently rated LOW;
-  // exclude it from the HIGH/MED feed for globally tradable instruments.
+  // Trust TradingView's own importance field; never promote events from title keywords.
+  // TradingView calendar importance: 0 = low, 1 = medium, 2 = high.
+  const isKnownMediumRelease = (title = "") => /\\bGDP\\s*3[- ]Month\\s*Avg\\b/i.test(title);
   const isKnownLowRelease = (ev) =>
     (String(ev.currency || "").toUpperCase() === "PEN" || String(ev.country || "").toUpperCase() === "PE") &&
     /interest rate decision|policy rate decision|central bank rate decision/i.test(ev.title || "");
   const isGlobalMajorCurrency = (ev) =>
     ["USD","EUR","GBP","JPY","CAD","AUD","CHF","NZD","CNY"].includes(String(ev.currency || "").toUpperCase());
-  const isMajorHighImpact = (title = "") => !isKnownMediumRelease(title) && /(?:\bcore\s+)?(?:CPI\b|consumer price index|inflation rate)|\bPCE\b|personal consumption expenditures|non[- ]?farm payroll|nonfarm employment|employment situation|average hourly earnings|producer price index|\bPPI\b|retail sales|unemployment rate|initial jobless claims|ISM manufacturing PMI|GDP(?:\s+(?:q\/?q|y\/?y|growth|advance|preliminary))?|FOMC|federal funds rate|interest rate decision|policy rate decision|monetary policy decision|central bank rate decision|ECB rate decision|BoE rate decision|BoJ rate decision|RBA rate decision|BoC rate decision|SNB rate decision/i.test(title);
+  const isMajorHighImpact = (title = "") =>
+    /(?:\\bcore\\s+)?(?:CPI\\b|consumer price index|inflation rate)|\\bPCE\\b|personal consumption expenditures|non[- ]?farm payroll|nonfarm employment|employment situation|average hourly earnings|producer price index|\\bPPI\\b|retail sales|unemployment rate|initial jobless claims|ISM manufacturing PMI|GDP(?:\\s+(?:q\\/?q|y\\/?y|growth|advance|preliminary))?|FOMC|federal funds rate|interest rate decision|policy rate decision|monetary policy decision|central bank rate decision|ECB rate decision|BoE rate decision|BoJ rate decision|RBA rate decision|BoC rate decision|SNB rate decision/i.test(title);
   const classifyImpact = (ev) => {
     if (isKnownLowRelease(ev)) return null;
-    const sourceImportance = Number(ev.importance);
     if (isKnownMediumRelease(ev.title)) return { impact:"MED", reason:"Known medium-tier release" };
-    if (sourceImportance >= 2) return { impact:"HIGH", reason:"Calendar provider: high" };
-    if (isMajorHighImpact(ev.title)) return { impact:"HIGH", reason:"Major release title rule" };
-    if (sourceImportance === 1) return { impact:"MED", reason:"Calendar provider: medium" };
+    const sourceImportance = Number(ev.importance);
+    if (sourceImportance === 2) return { impact:"HIGH", reason:"TradingView calendar: high" };
+    if (sourceImportance === 1) return { impact:"MED", reason:"TradingView calendar: medium" };
+    // Low (0), missing, malformed, or unknown importance is never promoted.
     return null;
   };
 
