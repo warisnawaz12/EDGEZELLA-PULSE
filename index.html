@@ -1725,10 +1725,49 @@
       renderCleanCalendar();
     }
 
-    // Fetch the current calendar month using the selected display timezone (PKT by default).
+    // Load the API's complete rolling calendar window so the calendar and terminal
+    // countdown share the same verified upcoming-event list.
     async function fetchLiveNews() {
-      const tzNow = getTzDate(new Date(), state.tz || 'PKT');
-      return fetchLiveNewsForMonth(tzNow.getFullYear(), tzNow.getMonth());
+      const status = document.getElementById('news-sync-status');
+      const response = await fetchWithTimeout('/api/news', 15000);
+      if (!response || !response.ok) {
+        if (status) status.textContent = '● NEWS API UNAVAILABLE · retrying automatically';
+        renderTerminalUpcomingStrip();
+        return false;
+      }
+      try {
+        const payload = await response.json();
+        if (!payload || !payload.ok || !Array.isArray(payload.events)) {
+          if (status) status.textContent = '● NEWS API RESPONSE INVALID · retrying automatically';
+          return false;
+        }
+        ALL_LIVE_EVENTS = payload.events
+          .filter(event => event && event.utcIso && event.title &&
+            ['HIGH', 'MED', 'LOW'].includes(event.impact) &&
+            Number.isFinite(Date.parse(event.utcIso)))
+          .sort((a, b) => Date.parse(a.utcIso) - Date.parse(b.utcIso));
+        const counts = {
+          high: ALL_LIVE_EVENTS.filter(event => event.impact === 'HIGH').length,
+          medium: ALL_LIVE_EVENTS.filter(event => event.impact === 'MED').length,
+          low: ALL_LIVE_EVENTS.filter(event => event.impact === 'LOW').length
+        };
+        const checked = payload.updatedAt
+          ? new Date(payload.updatedAt).toLocaleTimeString('en-US', { timeZone: 'Asia/Karachi', hour: 'numeric', minute: '2-digit', hour12: true })
+          : '--';
+        const source = payload.forexFactoryUpdated
+          ? 'FOREX FACTORY + FUTURE SCHEDULE'
+          : 'FUTURE SCHEDULE · FF FEED OFFLINE';
+        if (status) status.textContent = `● ${source} · ${ALL_LIVE_EVENTS.length} events · HIGH ${counts.high} · MED ${counts.medium} · LOW ${counts.low} · checked ${checked} PKT`;
+        renderTerminalUpcomingStrip();
+        renderCleanCalendar();
+        updateUpcomingNewsCountdown();
+        return true;
+      } catch (error) {
+        if (status) status.textContent = '● NEWS DATA PARSE ERROR · retrying automatically';
+        console.error('Economic calendar load failed:', error);
+        renderTerminalUpcomingStrip();
+        return false;
+      }
     }
 
     async function fetchLiveNewsForMonth(y, m) {
@@ -2083,7 +2122,8 @@
       const box = document.getElementById('tv-live-calendar-container');
       if (!box || box.dataset.mounted === 'true') return;
       box.dataset.mounted = 'true';
-      box.innerHTML = '';
+      box.classList.add('tradingview-widget-container');
+      box.innerHTML = '<div class="tradingview-widget-container__widget" style="height:100%;width:100%"></div>';
       const script = document.createElement('script');
       script.type = 'text/javascript';
       script.src = 'https://s3.tradingview.com/external-embedding/embed-widget-events.js';
@@ -2097,6 +2137,11 @@
         importanceFilter: '-1,0,1',
         timeZone: 'Asia/Karachi'
       });
+      script.onerror = () => {
+        box.dataset.mounted = 'false';
+        box.innerHTML = '<div class="h-full flex flex-col items-center justify-center gap-2 p-5 text-center"><div class="text-sm font-bold text-amber-300">TradingView calendar could not load</div><div class="text-xs text-gray-400">Showing the live EDGEZELLA calendar instead.</div></div>';
+        setCalView('clean');
+      };
       box.appendChild(script);
     }
 
