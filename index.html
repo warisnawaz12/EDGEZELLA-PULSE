@@ -1739,28 +1739,43 @@
       const fromIso = new Date(Date.UTC(y, m, 1) - offsetMs).toISOString();
       const toIso = new Date(Date.UTC(y, m + 1, 1) - offsetMs - 1).toISOString();
       const r = await fetchWithTimeout(`/api/news?from=${encodeURIComponent(fromIso)}&to=${encodeURIComponent(toIso)}`, 12000);
-      if (!r || !r.ok) return false;
+      const status = document.getElementById('news-sync-status');
+      if (!r || !r.ok) {
+        if (status) status.textContent = `● NEWS API UNAVAILABLE · retrying automatically`;
+        return false;
+      }
       try {
         const j = await r.json();
-        if (!j || !j.ok || !Array.isArray(j.events)) return false;
+        if (!j || !j.ok || !Array.isArray(j.events)) {
+          if (status) status.textContent = '● NEWS API RESPONSE INVALID · retrying automatically';
+          return false;
+        }
+        // The API already applies the requested PKT month range. Do not re-filter
+        // its events using a second client-side timezone conversion.
         const prefix = `${y}-${String(m + 1).padStart(2, '0')}-`;
         const retained = ALL_LIVE_EVENTS.filter(ev => !getEventIsoInTz(ev.utcIso).startsWith(prefix));
         const merged = new Map(retained.map(e => [`${e.utcIso}|${e.curr}|${e.title}`, e]));
         j.events.forEach(e => {
-          if (e && e.utcIso && e.title && getEventIsoInTz(e.utcIso).startsWith(prefix)) {
+          if (e && e.utcIso && e.title && Number.isFinite(Date.parse(e.utcIso))) {
             merged.set(`${e.utcIso}|${e.curr}|${e.title}`, e);
           }
         });
         ALL_LIVE_EVENTS = Array.from(merged.values()).sort((a, b) => Date.parse(a.utcIso) - Date.parse(b.utcIso));
-        const status = document.getElementById('news-sync-status');
         const highCount = ALL_LIVE_EVENTS.filter(e => e.impact === 'HIGH').length;
         const medCount = ALL_LIVE_EVENTS.filter(e => e.impact === 'MED').length;
         const syncedAt = j.updatedAt ? new Date(j.updatedAt).toLocaleTimeString('en-US',{timeZone:'Asia/Karachi',hour:'numeric',minute:'2-digit',hour12:true}) : '--';
         const sourceLabel = j.forexFactoryUpdated ? 'FOREX FACTORY + FUTURE SCHEDULE' : 'FUTURE SCHEDULE · FF FEED OFFLINE';
         if (status) status.textContent = `● ${sourceLabel} · ${ALL_LIVE_EVENTS.length} events · HIGH ${highCount} · MED ${medCount} · checked ${syncedAt} PKT`;
-        renderCleanCalendar(); renderTerminalUpcomingStrip();
+        // Update the terminal strip first so a calendar-rendering error cannot
+        // leave the primary upcoming-news panel stuck on its empty placeholder.
+        renderTerminalUpcomingStrip();
+        try { renderCleanCalendar(); } catch (calendarError) { console.error('Economic calendar render failed:', calendarError); }
         return true;
-      } catch (e) { return false; }
+      } catch (e) {
+        if (status) status.textContent = '● NEWS DATA PARSE ERROR · retrying automatically';
+        console.error('Economic news fetch failed:', e);
+        return false;
+      }
     }
 
     function setCalGroup(g) { state.calGroup = g; calMode = 'group'; renderCleanCalendar(); }
