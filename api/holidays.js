@@ -6,6 +6,7 @@ export default async function handler(req, res) {
   if (req.method !== "GET") return res.status(405).json({ ok:false, error:"Method not allowed" });
 
   const EXNESS_URL = "https://get.exness.help/hc/en-us/articles/17923046759836-Holiday-trading-hours";
+  const EXNESS_API_URL = "https://get.exness.help/api/v2/help_center/en-us/articles/17923046759836.json";
   const NASDAQ_URL = "https://www.nasdaq.com/market-activity/stock-market-holiday-schedule";
   const clean = (value = "") => value
     .replace(/<br\s*\/?\s*>/gi, " ")
@@ -58,22 +59,40 @@ export default async function handler(req, res) {
     return out;
   };
 
-  const [exnessResult, nasdaqResult] = await Promise.allSettled([
-    fetch(EXNESS_URL, { headers:{ "User-Agent":"Mozilla/5.0 EDGEZELLA-PULSE market calendar", "Accept":"text/html" }, signal:AbortSignal.timeout(12000) }),
-    fetch(NASDAQ_URL, { headers:{ "User-Agent":"Mozilla/5.0 EDGEZELLA-PULSE market calendar", "Accept":"text/html" }, signal:AbortSignal.timeout(12000) })
+  const [exnessResult, exnessApiResult, nasdaqResult] = await Promise.allSettled([
+    fetch(EXNESS_URL, { headers:{ "User-Agent":"Mozilla/5.0 (compatible; EDGEZELLA-PULSE/1.0)", "Accept":"text/html,application/xhtml+xml" }, signal:AbortSignal.timeout(12000) }),
+    fetch(EXNESS_API_URL, { headers:{ "User-Agent":"Mozilla/5.0 (compatible; EDGEZELLA-PULSE/1.0)", "Accept":"application/json" }, signal:AbortSignal.timeout(12000) }),
+    fetch(NASDAQ_URL, { headers:{ "User-Agent":"Mozilla/5.0 (compatible; EDGEZELLA-PULSE/1.0)", "Accept":"text/html,application/xhtml+xml" }, signal:AbortSignal.timeout(12000) })
   ]);
   const sources = {};
   let exnessChanges = [], exnessHolidayDates = [], exchangeHolidays = [];
-  if (exnessResult.status === "fulfilled" && exnessResult.value.ok) {
-    const html = await exnessResult.value.text();
-    exnessChanges = parseRows(html, "exness");
-    const text = clean(html);
-    const dateMatches = [...text.matchAll(/([A-Za-z][A-Za-z’'() /,-]+?)\s+(\d{2}\.\d{2}\.\d{4})/g)];
+  let exnessHtml = "";
+  let exnessArticleUpdated = null;
+  let exnessFetchedFrom = null;
+  if (exnessApiResult.status === "fulfilled" && exnessApiResult.value.ok) {
+    try {
+      const payload = await exnessApiResult.value.json();
+      const article = payload.article || payload;
+      if (article && typeof article.body === "string" && article.body.length > 100) {
+        exnessHtml = article.body;
+        exnessFetchedFrom = EXNESS_API_URL;
+        exnessArticleUpdated = article.edited_at || article.updated_at || null;
+      }
+    } catch (_) {}
+  }
+  if (!exnessHtml && exnessResult.status === "fulfilled" && exnessResult.value.ok) {
+    exnessHtml = await exnessResult.value.text();
+    exnessFetchedFrom = EXNESS_URL;
+  }
+  if (exnessHtml) {
+    exnessChanges = parseRows(exnessHtml, "exness");
+    const text = clean(exnessHtml);
+    const dateMatches = [...text.matchAll(/([A-Za-z][A-Za-z’'() /,-]+?)\\s+(\\d{2}\\.\\d{2}\\.\\d{4})/g)];
     exnessHolidayDates = dateMatches.map(m => ({ name:m[1].trim(), date:parseExnessDate(m[2]) })).filter(x => x.date);
-    const updated = text.match(/Updated\s+([A-Za-z]+\s+\d{1,2},\s+\d{4}\s+\d{2}:\d{2})/i);
-    sources.exness = { status:"LIVE", url:EXNESS_URL, articleUpdated:updated ? updated[1] : null };
+    const updated = text.match(/Updated\\s+([A-Za-z]+\\s+\\d{1,2},\\s+\\d{4}\\s+\\d{2}:\\d{2})/i);
+    sources.exness = { status:"LIVE", url:EXNESS_URL, fetchedFrom:exnessFetchedFrom, articleUpdated:exnessArticleUpdated || (updated ? updated[1] : null), instrumentChangesFound:exnessChanges.length };
   } else {
-    sources.exness = { status:"UNAVAILABLE", url:EXNESS_URL };
+    sources.exness = { status:"UNAVAILABLE", url:EXNESS_URL, fallbackUrl:EXNESS_API_URL, reason:"Both official Help Center page and public article API could not be fetched." };
   }
   if (nasdaqResult.status === "fulfilled" && nasdaqResult.value.ok) {
     const html = await nasdaqResult.value.text();
