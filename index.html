@@ -891,6 +891,9 @@
       renderTerminalUpcomingStrip();
       renderCleanCalendar();
       setCalView('tv');
+      // Load the verified calendar API immediately so the terminal upcoming-news strip is populated on first page load.
+      fetchLiveNews();
+      setInterval(() => fetchLiveNews(), 120000);
       renderSessions();
       calculateLotSize();
       updateClockAndCountdown();
