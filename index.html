@@ -997,6 +997,12 @@
           ? 'rounded-lg px-3.5 py-1.5 text-xs sm:text-sm font-bold transition-all accent-btn'
           : 'rounded-lg px-3.5 py-1.5 text-xs sm:text-sm font-bold text-gray-300 hover:text-white transition-all';
       });
+      // Mount the calendar only after its tab becomes visible; otherwise TradingView
+      // can calculate a zero-width iframe and remain blank after the tab is opened.
+      if (tab === 'calendar' && state.calView === 'tv') {
+        const calendarBox = document.getElementById('tv-live-calendar-container');
+        if (calendarBox && calendarBox.dataset.mounted !== 'true') mountLiveCalendar();
+      }
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
@@ -1675,7 +1681,10 @@
       document.getElementById('cal-view-tv').className = view === 'tv'
         ? 'rounded-lg px-3.5 py-1.5 text-xs font-bold accent-btn'
         : 'rounded-lg px-3.5 py-1.5 text-xs font-bold text-gray-300 hover:text-white';
-      if (view === 'tv') mountLiveCalendar();
+      // Do not initialize the TradingView iframe while its parent tab is display:none.
+      if (view === 'tv' && !document.getElementById('tab-calendar')?.classList.contains('hidden')) {
+        mountLiveCalendar();
+      }
     }
 
     let ALL_LIVE_EVENTS = [];
