@@ -1436,8 +1436,8 @@
     function getExnessHolidayInstrumentStatus(symbol, now) {
       const dateUtc = now.toISOString().slice(0,10);
       const patterns = {
-        XAUUSD:/\\bXAU\\b/i,
-        USOIL:/\\bUSOIL\\b/i,
+        XAUUSD:/\bXAU\b/i,
+        USOIL:/\bUSOIL\b/i,
         USTEC:/US30|USTECH/i,
         US30:/US30|USTECH/i,
         EURUSD:/EURUSD|FX|FOREX/i
@@ -1448,7 +1448,7 @@
       if (!rows.length) return null;
       const closeRow = rows.find(item => item.action === 'CLOSE');
       const openRow = rows.find(item => item.action === 'OPEN');
-      const timeMatch = String(closeRow?.timeUtc || '').match(/\\b(\\d{1,2}):(\\d{2})(?::(\\d{2}))?/);
+      const timeMatch = String(closeRow?.timeUtc || '').match(/\b(\d{1,2}):(\d{2})(?::(\d{2}))?/);
       if (closeRow && timeMatch) {
         const closeAt = new Date(Date.UTC(Number(dateUtc.slice(0,4)),Number(dateUtc.slice(5,7))-1,Number(dateUtc.slice(8,10)),Number(timeMatch[1]),Number(timeMatch[2]),Number(timeMatch[3] || 0)));
         if (now >= closeAt) return {state:'CLOSED',reason:'HOLIDAY',title:'EXNESS HOLIDAY · SESSION CLOSED',detail:'Exness published close at '+closeRow.timeUtc+' UTC · '+formatPkt(closeAt)+'.',icon:'🔴'};
