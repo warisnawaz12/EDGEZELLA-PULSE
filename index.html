@@ -1433,6 +1433,31 @@
     function formatPkt(date) {
       return date.toLocaleString('en-US',{timeZone:'Asia/Karachi',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',hour12:true})+' PKT';
     }
+    function getExnessHolidayInstrumentStatus(symbol, now) {
+      const dateUtc = now.toISOString().slice(0,10);
+      const patterns = {
+        XAUUSD:/\\bXAU\\b/i,
+        USOIL:/\\bUSOIL\\b/i,
+        USTEC:/US30|USTECH/i,
+        US30:/US30|USTECH/i,
+        EURUSD:/EURUSD|FX|FOREX/i
+      };
+      const pattern = patterns[symbol];
+      if (!pattern) return null;
+      const rows = EXNESS_HOLIDAY_CHANGES.filter(item => item.date === dateUtc && pattern.test(item.instrument || ''));
+      if (!rows.length) return null;
+      const closeRow = rows.find(item => item.action === 'CLOSE');
+      const openRow = rows.find(item => item.action === 'OPEN');
+      const timeMatch = String(closeRow?.timeUtc || '').match(/\\b(\\d{1,2}):(\\d{2})(?::(\\d{2}))?/);
+      if (closeRow && timeMatch) {
+        const closeAt = new Date(Date.UTC(Number(dateUtc.slice(0,4)),Number(dateUtc.slice(5,7))-1,Number(dateUtc.slice(8,10)),Number(timeMatch[1]),Number(timeMatch[2]),Number(timeMatch[3] || 0)));
+        if (now >= closeAt) return {state:'CLOSED',reason:'HOLIDAY',title:'EXNESS HOLIDAY · SESSION CLOSED',detail:'Exness published close at '+closeRow.timeUtc+' UTC · '+formatPkt(closeAt)+'.',icon:'🔴'};
+        return {state:'EARLY',reason:'HOLIDAY',title:'EXNESS EARLY CLOSE SCHEDULED',detail:'Exness published close at '+closeRow.timeUtc+' UTC · '+formatPkt(closeAt)+'.',icon:'🟠'};
+      }
+      if (closeRow) return {state:'NOTICE',reason:'HOLIDAY',title:'EXNESS HOLIDAY · TIME NEEDS REVIEW',detail:'Exness lists a holiday close for this instrument; the published time format needs manual confirmation.',icon:'🟠'};
+      if (openRow) return {state:'NOTICE',reason:'HOLIDAY',title:'EXNESS HOLIDAY · REOPEN SCHEDULED',detail:'Exness published reopening time: '+openRow.timeUtc+' UTC. Verify the exact instrument status in the Exness terminal.',icon:'🟠'};
+      return null;
+    }
     function getSelectedMarketStatus(symbol,now=new Date()) {
       if(symbol==='BTCUSDT'||symbol==='ETHUSDT') return {state:'OPEN',title:'CRYPTO MARKET OPEN',detail:'Open 24 hours a day · 7 days a week · No weekend market closure',icon:'🟢'};
       const c=MARKET_HOURS[symbol];
@@ -1440,11 +1465,10 @@
       const p=getZonedParts(now,c.zone);
       const ny=getZonedParts(now,'America/New_York');
       const holiday=US_EQUITY_HOLIDAYS.find(h=>h.date===ny.iso);
-      if((symbol==='USTEC'||symbol==='US30')&&holiday) {
-        if(holiday.status==='CLOSED') return {state:'CLOSED',reason:'HOLIDAY',title:'US MARKET HOLIDAY · CLOSED',detail:holiday.name+' · NYSE/Nasdaq cash markets are closed today. Index CFD hours can differ by broker.',icon:'🔴'};
-        const close=zonedWallToUtc(Number(ny.year),Number(ny.month),Number(ny.day),13,0,'America/New_York');
-        if(now>=close) return {state:'CLOSED',reason:'HOLIDAY',title:'EARLY CLOSE · SESSION ENDED',detail:holiday.name+' · US cash session ended at 1:00 PM ET / '+formatPkt(close)+'. Broker CFD hours may differ.',icon:'🔴'};
-        return {state:'EARLY',reason:'HOLIDAY',title:'EARLY CLOSE TODAY',detail:holiday.name+' · US cash session closes at 1:00 PM ET / '+formatPkt(close)+'. Broker CFD hours may differ.',icon:'🟠'};
+      const exnessInstrumentStatus = getExnessHolidayInstrumentStatus(symbol,now);
+      if (exnessInstrumentStatus) return exnessInstrumentStatus;
+      if (holiday && !['BTCUSDT','ETHUSDT'].includes(symbol)) {
+        return {state:'NOTICE',reason:'HOLIDAY',title:'HOLIDAY · BROKER SCHEDULE CHECK',detail:holiday.name+' · NYSE/Nasdaq cash-market holiday. Exness instrument-specific hours are not confirmed in the published feed yet; check the Exness terminal before trading.',icon:'🟠'};
       }
       const day=p.weekdayNum, mins=p.minutes;
       if(day===6||(day===0&&mins<c.openMin)||(day===5&&mins>=c.closeMin)) {
@@ -1459,7 +1483,6 @@
         const reopen=zonedWallToUtc(Number(p.year),Number(p.month),Number(p.day),Math.floor(c.breakEnd/60),c.breakEnd%60,c.zone);
         return {state:'CLOSED',reason:'BREAK',title:'DAILY MARKET BREAK',detail:'Scheduled daily maintenance pause · Reopens '+formatPkt(reopen),icon:'🔴'};
       }
-      if(holiday) return {state:'NOTICE',reason:'HOLIDAY',title:'US EXCHANGE HOLIDAY · '+(symbol==='XAUUSD'?'GOLD':'FOREX')+' SCHEDULE',detail:holiday.name+' · This is not an automatic closure for '+(symbol==='XAUUSD'?'Gold':'Forex')+'. The instrument follows its own broker hours; liquidity may be lower.',icon:'🟠'};
       return {state:'OPEN',title:'MARKET OPEN',detail:c.schedule+' · Weekly schedule auto-adjusts for daylight saving.',icon:'🟢'};
     }
     function renderSelectedMarketStatus() {
