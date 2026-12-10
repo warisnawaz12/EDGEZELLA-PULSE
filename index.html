@@ -904,7 +904,7 @@
       fetchAllMarketsLive();
       fetchAllBiasData();
       fetchLiveNews();
-      setInterval(fetchLiveNews, 5 * 60 * 1000);
+      setInterval(fetchLiveNews, 2 * 60 * 1000);
       // Keep the calendar rolling across month/year boundaries while the page stays open.
       let lastEconomicPeriod = '';
       const refreshEconomicPeriod = () => {
@@ -1571,10 +1571,12 @@
       const reasonLabel = weekend ? 'WHY IS IT CLOSED?' : holiday ? (early ? 'HOLIDAY EARLY-CLOSE REASON' : 'HOLIDAY INFORMATION') : st.reason === 'BREAK' ? 'SCHEDULED DAILY BREAK' : open ? 'SESSION DETAILS' : 'MARKET INFORMATION';
       const next = US_EQUITY_HOLIDAYS.find(item => item.date >= p.iso);
       const nextLabel = next ? next.name+' · '+next.date+(next.status === 'EARLY CLOSE' ? ' · Early close' : '') : 'Official calendar update pending';
-      const exnessRowsForNext = next ? EXNESS_HOLIDAY_CHANGES.filter(item => item.date === next.date) : [];
+      const todayUtc = new Date().toISOString().slice(0,10);
+      const nextExnessDate = EXNESS_HOLIDAY_CHANGES.map(item => item.date).filter(date => date >= todayUtc).sort()[0] || null;
+      const exnessRowsForNext = nextExnessDate ? EXNESS_HOLIDAY_CHANGES.filter(item => item.date === nextExnessDate) : [];
       const marketGroups = [
-        {label:'Gold · XAUUSD',match:/\\bXAU\\b/i},
-        {label:'Oil · USOIL',match:/\\bUSOIL\\b/i},
+        {label:'Gold · XAUUSD',match:/\bXAU\b/i},
+        {label:'Oil · USOIL',match:/\bUSOIL\b/i},
         {label:'Nasdaq / Dow CFDs · USTECH / US30',match:/US30|USTECH/i},
         {label:'US shares CFDs',match:/US Stocks/i}
       ];
@@ -1743,7 +1745,7 @@
         j.events.forEach(e => { if (e && e.utcIso && e.title) merged.set(`${e.utcIso}|${e.title}`, e); });
         ALL_LIVE_EVENTS = Array.from(merged.values()).sort((a, b) => Date.parse(a.utcIso) - Date.parse(b.utcIso));
         const status = document.getElementById('news-sync-status');
-        if (status) status.textContent = `● Live API · ${ALL_LIVE_EVENTS.length} events · PKT`;
+        if (status) const highCount = j.impactCounts?.high ?? j.events.filter(e => e.impact === 'HIGH').length;\n        const medCount = j.impactCounts?.medium ?? j.events.filter(e => e.impact === 'MED').length;\n        const syncedAt = j.updatedAt ? new Date(j.updatedAt).toLocaleTimeString('en-US',{timeZone:'Asia/Karachi',hour:'numeric',minute:'2-digit',hour12:true}) : '--';\n        if (status) status.textContent = `● LIVE · ${ALL_LIVE_EVENTS.length} events · HIGH ${highCount} · MED ${medCount} · ${syncedAt} PKT`;
         renderCleanCalendar(); renderTerminalUpcomingStrip();
         return true;
       } catch (e) { return false; }
