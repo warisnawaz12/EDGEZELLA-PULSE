@@ -509,4 +509,9 @@ export const MANUAL_EVENTS = [
     "prev": "-",
     "impactReason": "Manually verified release schedule"
   }
+,
+  {"id":"manual-40","utcIso":"2027-02-09T03:30:00.000Z","curr":"AUD","title":"RBA Interest Rate Decision","impact":"HIGH","source":"Reserve Bank of Australia","major":true,"actual":"-","fcst":"-","prev":"-","impactReason":"Manually verified release schedule"},
+  {"id":"manual-41","utcIso":"2027-03-23T03:30:00.000Z","curr":"AUD","title":"RBA Interest Rate Decision","impact":"HIGH","source":"Reserve Bank of Australia","major":true,"actual":"-","fcst":"-","prev":"-","impactReason":"Manually verified release schedule"},
+  {"id":"manual-42","utcIso":"2027-02-10T01:00:00.000Z","curr":"NZD","title":"RBNZ Official Cash Rate Decision","impact":"HIGH","source":"Reserve Bank of New Zealand","major":true,"actual":"-","fcst":"-","prev":"-","impactReason":"Manually verified release schedule"},
+  {"id":"manual-43","utcIso":"2027-03-17T01:00:00.000Z","curr":"NZD","title":"RBNZ Official Cash Rate Decision","impact":"HIGH","source":"Reserve Bank of New Zealand","major":true,"actual":"-","fcst":"-","prev":"-","impactReason":"Manually verified release schedule"}
 ];
