@@ -1647,17 +1647,19 @@
       const time = d.toLocaleTimeString('en-US', { timeZone: 'Asia/Karachi', hour: 'numeric', minute: '2-digit', hour12: true });
       const date = d.toLocaleDateString('en-US', { timeZone: 'Asia/Karachi', weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' });
       const high = next.impact === 'HIGH';
+      const medium = next.impact === 'MED';
+      const low = next.impact === 'LOW';
       const major = high && next.major === true;
       box.innerHTML = `<div class="h-full flex flex-col items-center justify-center gap-3 px-4 py-5 text-center ${high ? 'high-news-card' : ''} ${major ? 'major-news-card' : ''}">
         <div class="flex flex-wrap items-center justify-center gap-2 text-[10px] font-extrabold tracking-wider">
           <span class="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-gray-200">${next.curr}</span>
-          <span class="rounded-full border px-2.5 py-1 inline-flex items-center gap-2 ${high ? 'high-impact-pill border-red-500/40 bg-red-500/15 text-red-300' : 'border-amber-500/30 bg-amber-500/10 text-amber-300'}">${high ? '<span class="impact-beacon impact-beacon-high"></span> HIGH IMPACT' : '<span class="impact-beacon impact-beacon-medium"></span> MED IMPACT'}</span>
+          <span class="rounded-full border px-2.5 py-1 inline-flex items-center gap-2 ${high ? 'high-impact-pill border-red-500/40 bg-red-500/15 text-red-300' : medium ? 'border-amber-500/30 bg-amber-500/10 text-amber-300' : 'border-sky-500/30 bg-sky-500/10 text-sky-300'}">${high ? '<span class="impact-beacon impact-beacon-high"></span> HIGH IMPACT' : medium ? '<span class="impact-beacon impact-beacon-medium"></span> MEDIUM IMPACT' : 'LOW IMPACT'}</span>
           ${major ? '<span class="major-news-tag rounded-full border border-red-400/40 bg-red-500/15 px-2.5 py-1 text-red-300">★ MAJOR EVENT</span>' : ''}
           <span class="text-gray-400">${date} · ${time} PKT</span>
         </div>
         <div class="max-w-2xl text-base sm:text-lg font-black leading-snug text-white">${next.title}</div>
-        <div class="text-[10px] font-bold uppercase tracking-[0.22em] ${major ? 'text-red-300' : 'text-gray-500'}">${major ? 'Major market-moving release in' : high ? 'High-impact event in' : 'Next economic news in'}</div>
-        <div data-news-countdown="${next.utcIso}" class="font-mono-num text-3xl sm:text-5xl font-black tracking-tight ${high ? 'high-impact-countdown' : 'accent-text'}">${formatNewsCountdown(next.utcIso)}</div>
+        <div class="text-[10px] font-bold uppercase tracking-[0.22em] ${major ? 'text-red-300' : 'text-gray-500'}">${major ? 'Major market-moving release in' : high ? 'High-impact event in' : medium ? 'Medium-impact event in' : 'Low-impact event in'}</div>
+        <div data-news-countdown="${next.utcIso}" class="font-mono-num text-3xl sm:text-5xl font-black tracking-tight ${high ? 'high-impact-countdown' : low ? 'text-sky-300' : 'accent-text'}">${formatNewsCountdown(next.utcIso)}</div>
         <div class="text-[10px] text-gray-500">Countdown refreshes every second · Pakistan Standard Time</div>
       </div>`;
     }
@@ -1932,9 +1934,10 @@
       allEvs.forEach(ev => {
         if (state.calCurr !== 'ALL' && ev.curr !== state.calCurr) return;
         const iso = getEventIsoInTz(ev.utcIso);
-        if (!countByDate[iso]) countByDate[iso] = { high: 0, med: 0 };
+        if (!countByDate[iso]) countByDate[iso] = { high: 0, med: 0, low: 0 };
         if (ev.impact === 'HIGH') countByDate[iso].high++;
-        else countByDate[iso].med++;
+        else if (ev.impact === 'MED') countByDate[iso].med++;
+        else if (ev.impact === 'LOW') countByDate[iso].low++;
       });
 
       const tzNow = getTzDate(new Date(), state.tz);
@@ -1949,7 +1952,7 @@
       }
       for (let d = 1; d <= daysInMonth; d++) {
         const iso = `${calViewYear}-${String(calViewMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-        const counts = countByDate[iso] || { high: 0, med: 0 };
+        const counts = countByDate[iso] || { high: 0, med: 0, low: 0 };
         const isToday = iso === todayIso;
         const isSel = calMode === 'date' && iso === selectedCalIso;
         const hol = MARKET_HOLIDAYS.find(h => h.date === iso);
@@ -1963,6 +1966,7 @@
             <div class="flex items-center gap-1 flex-wrap">
               ${counts.high > 0 ? `<span class="rounded bg-red-500/20 px-1 text-[9px] font-black text-red-400">●${counts.high}</span>` : ''}
               ${counts.med > 0 ? `<span class="rounded bg-amber-500/20 px-1 text-[9px] font-bold text-amber-300">●${counts.med}</span>` : ''}
+              ${counts.low > 0 ? `<span class="rounded bg-sky-500/20 px-1 text-[9px] font-bold text-sky-300">●${counts.low}</span>` : ''}
             </div>
           </button>
         `;
@@ -1993,7 +1997,8 @@
       const imps = [
         { k: 'ALL', l: `<span class="inline-flex items-center gap-1.5"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg><span>All Impact</span></span>` },
         { k: 'HIGH', l: `<span class="inline-flex items-center gap-1.5"><span class="relative flex h-2 w-2"><span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-80"></span><span class="relative inline-flex rounded-full h-2 w-2 bg-red-500"></span></span><svg class="w-3.5 h-3.5 text-red-400" viewBox="0 0 24 24" fill="currentColor"><path d="M13 2L3 14h8l-1 8 10-12h-8l1-8z"/></svg><span>High Only</span></span>` },
-        { k: 'MED', l: `<span class="inline-flex items-center gap-1.5"><span class="relative flex h-2 w-2"><span class="animate-pulse relative inline-flex rounded-full h-2 w-2 bg-amber-400"></span></span><svg class="w-3.5 h-3.5 text-amber-400" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="12" width="4" height="8" rx="1"/><rect x="10" y="7" width="4" height="13" rx="1"/><rect x="16" y="4" width="4" height="16" rx="1" opacity="0.45"/></svg><span>Medium</span></span>` }
+        { k: 'MED', l: `<span class="inline-flex items-center gap-1.5"><span class="relative flex h-2 w-2"><span class="animate-pulse relative inline-flex rounded-full h-2 w-2 bg-amber-400"></span></span><svg class="w-3.5 h-3.5 text-amber-400" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="12" width="4" height="8" rx="1"/><rect x="10" y="7" width="4" height="13" rx="1"/><rect x="16" y="4" width="4" height="16" rx="1" opacity="0.45"/></svg><span>Medium</span></span>` },
+        { k: 'LOW', l: `<span class="inline-flex items-center gap-1.5"><span class="h-2 w-2 rounded-full bg-sky-400"></span><span class="text-sky-300">Low</span></span>` }
       ];
       document.getElementById('cal-imp-filters').innerHTML = imps.map(im => `
         <button onclick="setCalImp('${im.k}')" class="rounded-lg px-3 py-1.5 text-xs font-bold transition ${state.calImp === im.k ? 'accent-bg shadow-lg' : 'border border-white/10 bg-[#090912] text-gray-300 hover:border-white/25 hover:text-white'}">${im.l}</button>
@@ -2011,7 +2016,7 @@
       const listEl = document.getElementById('cal-clean-list');
       if (!events.length) {
         const hol = calMode === 'date' ? MARKET_HOLIDAYS.find(h => h.date === selectedCalIso) : null;
-        listEl.innerHTML = `<div class="sub-panel p-5 text-center text-xs text-gray-400">${hol ? `<strong class="text-amber-300">${hol.name} (${hol.status})</strong> — ` : ''}No High/Medium economic events scheduled for <strong>${calMode === 'date' ? selectedCalIso : 'this filter'}</strong>. Click any highlighted date (🔴/🟠) on the calendar above.</div>`;
+        listEl.innerHTML = `<div class="sub-panel p-5 text-center text-xs text-gray-400">${hol ? `<strong class="text-amber-300">${hol.name} (${hol.status})</strong> — ` : ''}No economic events scheduled for <strong>${calMode === 'date' ? selectedCalIso : 'this filter'}</strong>. Click any highlighted date (🔴/🟠) on the calendar above.</div>`;
         return;
       }
 
