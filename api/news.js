@@ -39,23 +39,39 @@ export default async function handler(req, res) {
     });
   }
 
-  // Trust TradingView's own importance field; never promote events from title keywords.
-  // TradingView calendar importance: 0 = low, 1 = medium, 2 = high.
-  const isKnownMediumRelease = (title = "") => /\\bGDP\\s*3[- ]Month\\s*Avg\\b/i.test(title);
+  // Normalize TradingView's published importance formats without guessing from event names.
+  // Current calendar payloads can expose importance as "low"/"medium"/"high"
+  // and importanceLevel as -1/0/1. Older numeric importance payloads use 0/1/2.
+  const isKnownMediumRelease = (title = "") => /\bGDP\s*3[- ]Month\s*Avg\b/i.test(title);
   const isKnownLowRelease = (ev) =>
     (String(ev.currency || "").toUpperCase() === "PEN" || String(ev.country || "").toUpperCase() === "PE") &&
     /interest rate decision|policy rate decision|central bank rate decision/i.test(ev.title || "");
   const isGlobalMajorCurrency = (ev) =>
     ["USD","EUR","GBP","JPY","CAD","AUD","CHF","NZD","CNY"].includes(String(ev.currency || "").toUpperCase());
   const isMajorHighImpact = (title = "") =>
-    /(?:\\bcore\\s+)?(?:CPI\\b|consumer price index|inflation rate)|\\bPCE\\b|personal consumption expenditures|non[- ]?farm payroll|nonfarm employment|employment situation|average hourly earnings|producer price index|\\bPPI\\b|retail sales|unemployment rate|initial jobless claims|ISM manufacturing PMI|GDP(?:\\s+(?:q\\/?q|y\\/?y|growth|advance|preliminary))?|FOMC|federal funds rate|interest rate decision|policy rate decision|monetary policy decision|central bank rate decision|ECB rate decision|BoE rate decision|BoJ rate decision|RBA rate decision|BoC rate decision|SNB rate decision/i.test(title);
+    /(?:\bcore\s+)?(?:CPI\b|consumer price index|inflation rate)|\bPCE\b|personal consumption expenditures|non[- ]?farm payroll|nonfarm employment|employment situation|average hourly earnings|producer price index|\bPPI\b|retail sales|unemployment rate|initial jobless claims|ISM manufacturing PMI|GDP(?:\s+(?:q\/?q|y\/?y|growth|advance|preliminary))?|FOMC|federal funds rate|interest rate decision|policy rate decision|monetary policy decision|central bank rate decision|ECB rate decision|BoE rate decision|BoJ rate decision|RBA rate decision|BoC rate decision|SNB rate decision/i.test(title);
   const classifyImpact = (ev) => {
     if (isKnownLowRelease(ev)) return null;
     if (isKnownMediumRelease(ev.title)) return { impact:"MED", reason:"Known medium-tier release" };
-    const sourceImportance = Number(ev.importance);
-    if (sourceImportance === 2) return { impact:"HIGH", reason:"TradingView calendar: high" };
-    if (sourceImportance === 1) return { impact:"MED", reason:"TradingView calendar: medium" };
-    // Low (0), missing, malformed, or unknown importance is never promoted.
+
+    const label = String(ev.importance ?? "").trim().toLowerCase();
+    if (label === "high") return { impact:"HIGH", reason:"TradingView calendar: high" };
+    if (label === "medium" || label === "med") return { impact:"MED", reason:"TradingView calendar: medium" };
+    if (label === "low") return null;
+
+    if (ev.importanceLevel !== undefined && ev.importanceLevel !== null && ev.importanceLevel !== "") {
+      const level = Number(ev.importanceLevel);
+      if (level === 1) return { impact:"HIGH", reason:"TradingView calendar importance level: high" };
+      if (level === 0) return { impact:"MED", reason:"TradingView calendar importance level: medium" };
+      return null;
+    }
+
+    if (typeof ev.importance === "number" || (typeof ev.importance === "string" && ev.importance.trim() !== "" && Number.isFinite(Number(ev.importance)))) {
+      const legacyLevel = Number(ev.importance);
+      if (legacyLevel === 2) return { impact:"HIGH", reason:"TradingView calendar numeric importance: high" };
+      if (legacyLevel === 1) return { impact:"MED", reason:"TradingView calendar numeric importance: medium" };
+    }
+    // Low, missing, malformed, or unknown importance is never promoted.
     return null;
   };
 
@@ -114,7 +130,7 @@ export default async function handler(req, res) {
         }[ev.country] || ev.country || "OTHER"),
         impact: classification.impact,
         impactReason: classification.reason,
-        sourceImportance: Number.isFinite(Number(ev.importance)) ? Number(ev.importance) : null,
+        sourceImportance: ev.importance ?? ev.importanceLevel ?? null,
         major: classification.impact === "HIGH" && isGlobalMajorCurrency(ev) && isMajorHighImpact(ev.title),
         title: ev.title,
         actual: formatValue(ev.actual, ev.unit, ev.scale),
