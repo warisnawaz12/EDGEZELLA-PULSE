@@ -41,7 +41,7 @@ export default async function handler(req, res) {
 
   // Normalize TradingView's published importance formats without guessing from event names.
   // Current calendar payloads can expose importance as "low"/"medium"/"high"
-  // and importanceLevel as -1/0/1. Older numeric importance payloads use 0/1/2.
+  // and importanceLevel as -1/0/1. Numeric importance uses -1/0/1 (LOW/MEDIUM/HIGH); legacy 2 is accepted as HIGH.
   const isKnownMediumRelease = (title = "") => /\bGDP\s*3[- ]Month\s*Avg\b/i.test(title);
   const isKnownLowRelease = (ev) =>
     (String(ev.currency || "").toUpperCase() === "PEN" || String(ev.country || "").toUpperCase() === "PE") &&
@@ -66,10 +66,12 @@ export default async function handler(req, res) {
       return null;
     }
 
-    if (typeof ev.importance === "number" || (typeof ev.importance === "string" && ev.importance.trim() !== "" && Number.isFinite(Number(ev.importance)))) {
-      const legacyLevel = Number(ev.importance);
-      if (legacyLevel === 2) return { impact:"HIGH", reason:"TradingView calendar numeric importance: high" };
-      if (legacyLevel === 1) return { impact:"MED", reason:"TradingView calendar numeric importance: medium" };
+    if (ev.importance !== undefined && ev.importance !== null && ev.importance !== "" &&
+        Number.isFinite(Number(ev.importance))) {
+      const level = Number(ev.importance);
+      if (level === 1 || level === 2) return { impact:"HIGH", reason:"TradingView calendar numeric importance: high" };
+      if (level === 0) return { impact:"MED", reason:"TradingView calendar numeric importance: medium" };
+      return null; // -1 is LOW; unknown numeric values are not promoted.
     }
     // Low, missing, malformed, or unknown importance is never promoted.
     return null;
