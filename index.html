@@ -891,6 +891,7 @@
       renderSelectedSymbolMoveCard();
       renderNewsEventPills();
       renderHolidayAlerts();
+      fetchHolidayCalendar(true);
       renderTerminalUpcomingStrip();
       renderCleanCalendar();
       setCalView('clean');
@@ -938,6 +939,8 @@
       setInterval(fetchAllBiasData, 15000);
       setInterval(fetchBinanceData, 8000);
       setInterval(() => { renderHolidayAlerts(); renderTerminalUpcomingStrip(); renderSessions(); }, 30000);
+      setInterval(() => fetchHolidayCalendar(true), 15 * 60 * 1000);
+      document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now()-holidayCalendarFetchedAt > 5*60*1000) fetchHolidayCalendar(true); });
     });
 
     function initStarfield() {
@@ -1379,7 +1382,7 @@
       USTEC: { name:'US Nasdaq 100', zone:'America/Chicago', openMin:1021, closeMin:959, breakStart:959, breakEnd:1021, schedule:'OANDA US index CFD schedule' },
       US30: { name:'US Wall Street 30', zone:'America/Chicago', openMin:1021, closeMin:959, breakStart:959, breakEnd:1021, schedule:'OANDA US index CFD schedule' }
     };
-    const US_EQUITY_HOLIDAYS = [
+    let US_EQUITY_HOLIDAYS = [
       {date:'2026-01-01',name:"New Year's Day",status:'CLOSED'},
       {date:'2026-01-19',name:'Martin Luther King Jr. Day',status:'CLOSED'},
       {date:'2026-02-16',name:"Washington's Birthday",status:'CLOSED'},
@@ -1473,6 +1476,57 @@
     }
 
     let holidayCalendarSynced = false;
+    let EXNESS_HOLIDAY_CHANGES = [];
+    let HOLIDAY_SOURCE_STATUS = { exness:'CHECKING', nasdaq:'CHECKING' };
+    let holidayCalendarFetchedAt = 0;
+    let holidayCalendarFetchInProgress = false;
+
+    function escapeHolidayText(value) {
+      return String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+    }
+    function formatExnessUtcTimePkt(dateIso, timeText) {
+      const match = String(timeText || '').match(/\\b(\\d{1,2}):(\\d{2})(?::(\\d{2}))?/);
+      if (!match) return '';
+      const [year,month,day] = dateIso.split('-').map(Number);
+      const utc = new Date(Date.UTC(year,month-1,day,Number(match[1]),Number(match[2]),Number(match[3] || 0)));
+      return utc.toLocaleString('en-US',{timeZone:'Asia/Karachi',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',hour12:true})+' PKT';
+    }
+    async function fetchHolidayCalendar(force=false) {
+      if (holidayCalendarFetchInProgress || (!force && Date.now()-holidayCalendarFetchedAt < 10*60*1000)) return;
+      holidayCalendarFetchInProgress = true;
+      try {
+        const response = await fetch('/api/holidays', { cache:'no-store' });
+        if (!response.ok) throw new Error('Holiday source request failed');
+        const data = await response.json();
+        if (!data || !data.ok) throw new Error('Holiday source returned invalid data');
+        if (Array.isArray(data.exchangeHolidays) && data.exchangeHolidays.length) {
+          US_EQUITY_HOLIDAYS = data.exchangeHolidays;
+          MARKET_HOLIDAYS.length = 0;
+          US_EQUITY_HOLIDAYS.forEach(item => MARKET_HOLIDAYS.push({
+            date:item.date,name:item.name,status:item.status,
+            closedMarkets:'NYSE / Nasdaq cash equity market',
+            earlyCloseMarkets:item.closeEt ? 'NYSE / Nasdaq close '+item.closeEt+' ET' : 'None',
+            openMarkets:'Other instruments follow their own published schedules'
+          }));
+          holidayCalendarSynced = true;
+        }
+        EXNESS_HOLIDAY_CHANGES = Array.isArray(data.exnessChanges) ? data.exnessChanges : [];
+        HOLIDAY_SOURCE_STATUS = {
+          exness:data.sources?.exness?.status || 'UNAVAILABLE',
+          nasdaq:data.sources?.nasdaq?.status || 'UNAVAILABLE',
+          exnessUpdated:data.sources?.exness?.articleUpdated || null,
+          updatedAt:data.updatedAt || null
+        };
+        holidayCalendarFetchedAt = Date.now();
+        renderHolidayAlerts();
+      } catch (error) {
+        HOLIDAY_SOURCE_STATUS = { ...HOLIDAY_SOURCE_STATUS, lastError:'Official calendar temporarily unavailable' };
+        console.warn('Holiday calendar sync:', error);
+        renderHolidayAlerts();
+      } finally {
+        holidayCalendarFetchInProgress = false;
+      }
+    }
     function renderHolidayAlerts() {
       if (!holidayCalendarSynced) {
         MARKET_HOLIDAYS.length = 0;
@@ -1494,12 +1548,31 @@
       const reasonLabel = weekend ? 'WHY IS IT CLOSED?' : holiday ? (early ? 'HOLIDAY EARLY-CLOSE REASON' : 'HOLIDAY INFORMATION') : st.reason === 'BREAK' ? 'SCHEDULED DAILY BREAK' : open ? 'SESSION DETAILS' : 'MARKET INFORMATION';
       const next = US_EQUITY_HOLIDAYS.find(item => item.date >= p.iso);
       const nextLabel = next ? next.name+' · '+next.date+(next.status === 'EARLY CLOSE' ? ' · Early close' : '') : 'Official calendar update pending';
-       const holidayBreakdown = next && next.status === 'EARLY CLOSE' && next.date === '2026-12-24'
-         ? '<div class="holiday-breakdown mt-3"><div class="market-status-kicker mb-1">CHRISTMAS EVE · MARKET-BY-MARKET</div><div class="holiday-market-row"><span class="text-gray-200">NYSE / Nasdaq cash equities</span><span class="holiday-market-status holiday-status-early">EARLY CLOSE · 11:00 PM PKT</span></div><div class="holiday-market-row"><span class="text-gray-200">USTEC / US30 CFDs (Exness)</span><span class="holiday-market-status holiday-status-pending">BROKER HOURS PENDING</span></div><div class="holiday-market-row"><span class="text-gray-200">XAUUSD / USOIL CFDs (Exness)</span><span class="holiday-market-status holiday-status-pending">BROKER HOURS PENDING</span></div><div class="holiday-market-row"><span class="text-gray-200">EURUSD Forex (Exness)</span><span class="holiday-market-status holiday-status-pending">BROKER HOURS PENDING</span></div><div class="holiday-market-row"><span class="text-gray-200">BTC / ETH CFDs (Exness)</span><span class="holiday-market-status holiday-status-pending">BROKER HOURS PENDING</span></div><div class="mt-2 text-[9px] leading-relaxed text-gray-500">NYSE / Nasdaq 1:00 PM ET early close = 11:00 PM PKT. Exness instrument-specific Christmas hours are not yet confirmed in its published notice; no CFD times are guessed.</div></div>'
-         : '';
+      const exnessRowsForNext = next ? EXNESS_HOLIDAY_CHANGES.filter(item => item.date === next.date) : [];
+      const marketGroups = [
+        {label:'Gold · XAUUSD',match:/\\bXAU\\b/i},
+        {label:'Oil · USOIL',match:/\\bUSOIL\\b/i},
+        {label:'Nasdaq / Dow CFDs · USTECH / US30',match:/US30|USTECH/i},
+        {label:'US shares CFDs',match:/US Stocks/i}
+      ];
+      const exnessMarketRows = marketGroups.map(group => {
+        const rows = exnessRowsForNext.filter(item => group.match.test(item.instrument || ''));
+        if (!rows.length) return '<div class="holiday-market-row"><span class="text-gray-200">'+group.label+'</span><span class="holiday-market-status holiday-status-pending">AWAITING OFFICIAL SCHEDULE</span></div>';
+        return rows.map(item => {
+          const time = escapeHolidayText(item.timeUtc || 'Time pending');
+          const pkt = formatExnessUtcTimePkt(item.date,item.timeUtc);
+          const actionLabel = item.action === 'CLOSE' ? 'CLOSE' : 'REOPEN';
+          return '<div class="holiday-market-row"><span class="text-gray-200">'+group.label+' · '+actionLabel+'</span><span class="holiday-market-status '+(item.action==='CLOSE'?'holiday-status-early':'holiday-status-pending')+'">'+time+' UTC'+(pkt?' · '+pkt:'')+'</span></div>';
+        }).join('');
+      }).join('');
+      const holidayBreakdown = next ? '<div class="holiday-breakdown mt-3"><div class="market-status-kicker mb-1">MARKET-BY-MARKET · LIVE OFFICIAL FEED</div><div class="holiday-market-row"><span class="text-gray-200">NYSE / Nasdaq cash equities</span><span class="holiday-market-status '+(next.status==='EARLY CLOSE'?'holiday-status-early':'holiday-status-closed')+'">'+(next.status==='EARLY CLOSE'?'EARLY CLOSE · '+(next.closeEt || '1:00 PM ET')+' · '+formatPkt(zonedWallToUtc(Number(next.date.slice(0,4)),Number(next.date.slice(5,7)),Number(next.date.slice(8,10)),13,0,'America/New_York')):'CLOSED ALL DAY')+'</span></div>'+exnessMarketRows+'<div class="mt-2 text-[9px] leading-relaxed text-gray-500">Exness timings are read from its official holiday notice and shown in source UTC plus converted PKT. Missing instrument rows remain awaiting confirmation; no estimated close times are used.</div><div class="mt-2 flex flex-wrap gap-3 text-[9px]"><a class="text-sky-300 underline" href="https://get.exness.help/hc/en-us/articles/17923046759836-Holiday-trading-hours" target="_blank" rel="noopener">Exness official schedule</a><a class="text-sky-300 underline" href="https://www.nasdaq.com/market-activity/stock-market-holiday-schedule" target="_blank" rel="noopener">Nasdaq official calendar</a></div></div>' : '';
       const card = document.getElementById('holiday-alert-card');
-      if (card) card.innerHTML = '<div class="market-status-card '+cls+'"><div class="flex items-center justify-between gap-3"><div class="market-status-kicker">'+eyebrow+'</div><span class="market-status-badge shrink-0">'+badge+'</span></div><div class="mt-3 flex items-center gap-3"><span class="market-status-dot"></span><div class="min-w-0"><div class="text-[14px] sm:text-[15px] font-black tracking-wide text-white">'+headline+'</div><div class="mt-0.5 text-[11px] font-semibold opacity-80">'+marketName+'</div></div></div><div class="market-status-reason mt-3"><div class="min-w-0"><div class="market-status-kicker mb-1">'+reasonLabel+'</div><div class="text-[11px] leading-relaxed text-gray-200">'+st.detail+'</div></div></div><div class="mt-3 flex items-center justify-between gap-2 text-[10px]"><span class="text-gray-400">Next US exchange date: <strong class="text-gray-200">'+nextLabel+'</strong></span><span class="shrink-0 font-bold text-emerald-300">PKT</span></div>'+holidayBreakdown+'</div><div class="mt-2 text-[9px] leading-relaxed text-gray-500">Weekly hours: OANDA published reference. Holiday dates: NYSE / Nasdaq cash-market calendar. Exness CFD holiday hours are shown only when confirmed.</div>';
+      if (card) card.innerHTML = '<div class="market-status-card '+cls+'"><div class="flex items-center justify-between gap-3"><div class="market-status-kicker">'+eyebrow+'</div><span class="market-status-badge shrink-0">'+badge+'</span></div><div class="mt-3 flex items-center gap-3"><span class="market-status-dot"></span><div class="min-w-0"><div class="text-[14px] sm:text-[15px] font-black tracking-wide text-white">'+headline+'</div><div class="mt-0.5 text-[11px] font-semibold opacity-80">'+marketName+'</div></div></div><div class="market-status-reason mt-3"><div class="min-w-0"><div class="market-status-kicker mb-1">'+reasonLabel+'</div><div class="text-[11px] leading-relaxed text-gray-200">'+st.detail+'</div></div></div><div class="mt-3 flex items-center justify-between gap-2 text-[10px]"><span class="text-gray-400">Next US exchange date: <strong class="text-gray-200">'+nextLabel+'</strong></span><span class="shrink-0 font-bold text-emerald-300">PKT</span></div>'+holidayBreakdown+'</div><div class="mt-2 text-[9px] leading-relaxed text-gray-500">Live holiday sources: Nasdaq + Exness official notices · Auto-check every 15 minutes. Weekly base hours use published OANDA reference; broker holiday hours are shown only when Exness publishes them.</div>';
+      const sourceNote = 'Nasdaq: '+(HOLIDAY_SOURCE_STATUS.nasdaq || 'CHECKING')+' · Exness: '+(HOLIDAY_SOURCE_STATUS.exness || 'CHECKING')+' · Last sync: '+(HOLIDAY_SOURCE_STATUS.updatedAt ? formatPkt(new Date(HOLIDAY_SOURCE_STATUS.updatedAt)) : 'waiting');
       const grid = document.getElementById('full-holidays-grid');
+      const sourceStatusEl = document.getElementById('holiday-source-status');
+      if (sourceStatusEl) sourceStatusEl.textContent = sourceNote;
+
       if (grid) grid.innerHTML = US_EQUITY_HOLIDAYS.filter(item => item.date >= p.iso).slice(0,12).map(item => {
         let close = '';
         if (item.status === 'EARLY CLOSE') {
@@ -1509,6 +1582,8 @@
         const isEarly = item.status === 'EARLY CLOSE';
         return '<div class="sub-panel p-4 space-y-1.5"><div class="flex items-center justify-between"><span class="font-mono-num text-xs font-extrabold accent-text">'+item.date+'</span><span class="rounded px-2 py-0.5 text-[9px] font-extrabold '+(isEarly?'bg-amber-500/15 text-amber-400':'bg-red-500/15 text-red-400')+'">'+item.status+'</span></div><div class="text-sm font-extrabold text-white">'+item.name+'</div><div class="text-[11px] '+(isEarly?'text-amber-300':'text-red-300')+'">'+(isEarly?'US cash-market early close at '+item.closeEt+' ET'+close:'US cash equity market closed all day')+'</div><div class="text-[10px] text-gray-500">NYSE / Nasdaq cash calendar · CFD hours may vary.</div></div>';
       }).join('');
+      const exnessNotice = document.getElementById('exness-holiday-notice');
+      if (exnessNotice) exnessNotice.textContent = 'Exness feed: '+(HOLIDAY_SOURCE_STATUS.exness || 'CHECKING')+' · '+(HOLIDAY_SOURCE_STATUS.exnessUpdated ? 'Article updated '+HOLIDAY_SOURCE_STATUS.exnessUpdated : 'Waiting for published instrument schedule');
       renderSelectedMarketStatus();
     }
 
