@@ -41,7 +41,8 @@ export default async function handler(req, res) {
 
   // TradingView's importance labels can differ from Forex Factory on major releases.
   // Keep source HIGH ratings and promote widely recognized market-moving releases.
-  const isMajorHighImpact = (title = "") => /(?:\bcore\s+)?(?:CPI\b|consumer price(?: index)?|inflation rate)|\bPCE\b|personal consumption expenditures|non[- ]?farm payroll|nonfarm employment|employment situation|employment change|average hourly earnings|producer price(?: index)?|\bPPI\b|retail sales|unemployment rate|initial jobless claims|ISM manufacturing PMI|FOMC|federal funds rate|interest rate decision|policy rate decision|monetary policy decision|central bank rate decision|gross domestic product|\bGDP\b/i.test(title);
+  const isMajorHighImpact = (title = "") => /(?:\bcore\s+)?(?:CPI\b|consumer price(?: index)?|inflation rate)|\bPCE\b|personal consumption expenditures|non[- ]?farm payroll|nonfarm employment|employment situation|employment change|average hourly earnings|producer price(?: index)?|\bPPI\b|retail sales|unemployment rate|initial jobless claims|ISM manufacturing PMI|FOMC|federal funds rate|interest rate decision|policy rate decision|monetary policy decision|central bank rate decision/i.test(title);
+  const isKnownMediumRelease = (title = "") => /\bGDP\s*3[- ]Month\s*Avg\b/i.test(title);
 
   const formatValue = (value, unit, scale) => {
     if (value === null || value === undefined || value === "") {
@@ -83,7 +84,7 @@ export default async function handler(req, res) {
     const events = data.result
       .filter((ev) => ev.date && ev.title && Number.isFinite(Date.parse(ev.date)))
       // TradingView importance: 0 = low, 1 = medium, 2 = high.
-      .filter((ev) => Number(ev.importance) >= 1 || isMajorHighImpact(ev.title))
+      .filter((ev) => isKnownMediumRelease(ev.title) || Number(ev.importance) >= 1 || isMajorHighImpact(ev.title))
       .map((ev) => ({
         id: String(ev.id || `${ev.date}-${ev.title}`),
         utcIso: new Date(ev.date).toISOString(),
@@ -97,7 +98,7 @@ export default async function handler(req, res) {
           NZ: "NZD",
           CH: "CHF"
         }[ev.country] || ev.country || "OTHER"),
-        impact: (Number(ev.importance) >= 2 || isMajorHighImpact(ev.title)) ? "HIGH" : "MED",
+        impact: isKnownMediumRelease(ev.title) ? "MED" : (Number(ev.importance) >= 2 || isMajorHighImpact(ev.title)) ? "HIGH" : "MED",
         title: ev.title,
         actual: formatValue(ev.actual, ev.unit, ev.scale),
         fcst: formatValue(ev.forecast, ev.unit, ev.scale),
