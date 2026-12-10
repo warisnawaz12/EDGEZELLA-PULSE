@@ -117,6 +117,15 @@
     .market-status-kicker { color:#858b98; font-size:9px; font-weight:800; letter-spacing:.13em; text-transform:uppercase; }
     .market-status-card { position:relative; overflow:hidden; border-radius:15px; border-width:1px; padding:14px; }
     .market-status-card::after { content:''; position:absolute; top:0; right:-45px; width:120px; height:100%; background:linear-gradient(90deg,transparent,currentColor,transparent); opacity:.045; transform:skewX(-22deg); animation:marketStatusShine 3.8s ease-in-out infinite; pointer-events:none; }
+    @keyframes weekendBeacon { 0%,100% { box-shadow:0 0 0 0 rgba(251,113,133,0),0 0 18px rgba(251,113,133,.08); } 50% { box-shadow:0 0 0 5px rgba(251,113,133,.055),0 0 30px rgba(251,113,133,.18); } }
+    @keyframes holidayBeacon { 0%,100% { box-shadow:0 0 0 0 rgba(251,191,36,0),0 0 16px rgba(251,191,36,.06); } 50% { box-shadow:0 0 0 5px rgba(251,191,36,.05),0 0 28px rgba(251,191,36,.16); } }
+    @keyframes openBeacon { 0%,100% { box-shadow:0 0 0 0 rgba(52,211,153,0),0 0 16px rgba(52,211,153,.06); } 50% { box-shadow:0 0 0 5px rgba(52,211,153,.045),0 0 28px rgba(52,211,153,.15); } }
+    .market-status-card.market-status-weekend { animation:weekendBeacon 2.6s ease-in-out infinite; }
+    .market-status-card.market-status-holiday { animation:holidayBeacon 2.8s ease-in-out infinite; }
+    .market-status-card.market-status-open { animation:openBeacon 3.2s ease-in-out infinite; }
+    .market-status-reason { display:flex; align-items:flex-start; gap:8px; border-radius:10px; padding:9px 10px; background:rgba(0,0,0,.24); border:1px solid rgba(255,255,255,.07); }
+    .market-status-card .market-status-dot { width:10px; height:10px; flex-basis:10px; }
+    @media (prefers-reduced-motion: reduce) { .market-status-card { animation:none !important; } }
     @media (prefers-reduced-motion: reduce) { .market-status-dot,.market-status-dot::after,.market-status-card::after { animation:none !important; } }
     @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; } .app-layer { animation: none; } }
 
@@ -1441,13 +1450,14 @@
       const el = document.getElementById('selected-market-status');
       if (!el) return;
       const st = getSelectedMarketStatus(state.activeSymbol);
-      const cls = st.state === 'OPEN' ? 'market-status-open' : st.state === 'CLOSED' ? 'market-status-closed' : 'market-status-notice';
-      const badge = st.state === 'OPEN' ? 'OPEN NOW' : st.reason === 'WEEKEND' ? 'WEEKEND' : st.reason === 'HOLIDAY' ? (st.state === 'EARLY' ? 'EARLY CLOSE' : st.state === 'CLOSED' ? 'HOLIDAY' : 'HOLIDAY NOTICE') : st.state === 'CLOSED' ? 'CLOSED' : (st.state === 'EARLY' ? 'EARLY CLOSE' : 'NOTICE');
       const name = SYMBOLS[state.activeSymbol]?.name || state.activeSymbol;
+      const weekend = st.reason === 'WEEKEND';
+      const holiday = st.reason === 'HOLIDAY';
+      const cls = st.state === 'OPEN' ? 'market-status-open' : weekend ? 'market-status-closed market-status-weekend' : holiday ? 'market-status-notice market-status-holiday' : st.state === 'CLOSED' ? 'market-status-closed' : 'market-status-notice';
+      const badge = st.state === 'OPEN' ? 'OPEN NOW' : weekend ? 'WEEKEND' : holiday ? (st.state === 'EARLY' ? 'EARLY CLOSE' : st.state === 'CLOSED' ? 'HOLIDAY CLOSED' : 'HOLIDAY NOTICE') : st.state === 'CLOSED' ? 'CLOSED' : st.state === 'EARLY' ? 'EARLY CLOSE' : 'NOTICE';
       el.className = 'market-status-strip mt-3 border transition-all duration-500 ' + cls;
       el.innerHTML = '<div class="min-w-0"><div class="market-status-kicker mb-1">'+name+' · LIVE SESSION STATUS</div><div class="flex items-center gap-2"><span class="market-status-dot"></span><strong class="text-[11px] tracking-wide">'+st.title+'</strong></div><div class="market-status-detail mt-1">'+st.detail+'</div></div><span class="market-status-badge shrink-0">'+badge+'</span>';
     }
-
 
     let holidayCalendarSynced = false;
     function renderHolidayAlerts() {
@@ -1456,23 +1466,32 @@
         US_EQUITY_HOLIDAYS.forEach(h => MARKET_HOLIDAYS.push({ date:h.date, name:h.name, status:h.status, closedMarkets:'NYSE / Nasdaq cash equity market', earlyCloseMarkets:h.closeEt ? 'NYSE / Nasdaq close '+h.closeEt+' ET' : 'None', openMarkets:'Forex and crypto follow their own schedules' }));
         holidayCalendarSynced = true;
       }
-      const now=new Date(), p=getZonedParts(now,'America/New_York');
-      const st=getSelectedMarketStatus(state.activeSymbol,now);
-      const cls=st.state==='OPEN'?'market-status-open':st.reason==='WEEKEND'?'market-status-closed market-status-weekend':st.reason==='HOLIDAY'?'market-status-closed market-status-holiday':st.state==='CLOSED'?'market-status-closed':'market-status-notice';
-      const dot=st.state==='OPEN'?'<span class="market-status-dot bg-emerald-400"></span>':st.state==='CLOSED'?'<span class="market-status-dot bg-red-400"></span>':'<span class="market-status-dot bg-amber-400"></span>';
-      const next=US_EQUITY_HOLIDAYS.find(h=>h.date>=p.iso);
-      const marketName=SYMBOLS[state.activeSymbol]?.name||state.activeSymbol;
-      const marketBadge=st.state==='OPEN'?'OPEN NOW':st.reason==='WEEKEND'?'WEEKEND':st.reason==='HOLIDAY'?(st.state==='EARLY'?'EARLY CLOSE':st.state==='CLOSED'?'HOLIDAY':'HOLIDAY NOTICE'):(st.state==='CLOSED'?'CLOSED':st.state==='EARLY'?'EARLY CLOSE':'NOTICE');
-      document.getElementById('holiday-alert-card').innerHTML='<div class="market-status-card '+cls+'"><div class="market-status-kicker mb-2">'+marketName+' · '+(st.reason==='WEEKEND'?'WEEKEND SCHEDULE':st.reason==='HOLIDAY'?'HOLIDAY EXPLANATION':'MARKET MONITOR')+'</div><div class="flex items-center justify-between gap-3"><div class="flex min-w-0 items-center gap-2 text-[12px] font-black"><span class="market-status-dot"></span><span>'+st.title+'</span></div><span class="market-status-badge shrink-0">'+marketBadge+'</span></div><div class="mt-3 text-[12px] font-bold text-white">'+marketName+'</div><div class="mt-1 text-[11px] leading-relaxed">'+st.detail+'</div></div><div class="mt-3 flex items-center justify-between gap-2 text-[10px]"><span class="text-gray-400">'+(next?'Next US equity calendar: '+next.name+' · '+next.date:'US equity calendar update pending')+'</span><span class="text-emerald-300">PKT · AM/PM</span></div><div class="mt-2 text-[9px] text-gray-500">OANDA published weekly hours + official NYSE/Nasdaq calendar. CFD holiday hours may differ by broker.</div>';
-      const grid=document.getElementById('full-holidays-grid');
-      if(grid)grid.innerHTML=US_EQUITY_HOLIDAYS.filter(h=>h.date>=p.iso).slice(0,12).map(h=>{
-        let close='';
-        if(h.status==='EARLY CLOSE'){
-          const parts=h.closeEt.split(' '),hm=parts[0].split(':').map(Number),hour=hm[0]%12+(parts[1]==='PM'?12:0);
-          close=' · '+formatPkt(zonedWallToUtc(Number(h.date.slice(0,4)),Number(h.date.slice(5,7)),Number(h.date.slice(8,10)),hour,hm[1],'America/New_York'));
+      const now = new Date();
+      const p = getZonedParts(now,'America/New_York');
+      const st = getSelectedMarketStatus(state.activeSymbol,now);
+      const weekend = st.reason === 'WEEKEND';
+      const holiday = st.reason === 'HOLIDAY';
+      const early = st.state === 'EARLY';
+      const open = st.state === 'OPEN';
+      const cls = open ? 'market-status-open' : weekend ? 'market-status-closed market-status-weekend' : holiday ? 'market-status-notice market-status-holiday' : st.state === 'CLOSED' ? 'market-status-closed' : 'market-status-notice';
+      const marketName = SYMBOLS[state.activeSymbol]?.name || state.activeSymbol;
+      const badge = open ? 'OPEN NOW' : weekend ? 'WEEKEND CLOSED' : early ? 'EARLY CLOSE' : holiday && st.state === 'CLOSED' ? 'HOLIDAY CLOSED' : holiday ? 'HOLIDAY NOTICE' : st.state === 'CLOSED' ? 'MARKET CLOSED' : 'SCHEDULE NOTICE';
+      const eyebrow = weekend ? 'WEEKEND MARKET SCHEDULE' : holiday ? 'OFFICIAL HOLIDAY / SESSION NOTICE' : early ? 'SHORTENED TRADING SESSION' : open ? 'LIVE MARKET SESSION' : 'MARKET SESSION UPDATE';
+      const headline = weekend ? (st.title.includes('SATURDAY') ? 'SATURDAY · WEEKEND' : st.title.includes('SUNDAY') ? 'SUNDAY · WEEKEND' : 'WEEKEND · MARKET CLOSED') : st.title;
+      const reasonLabel = weekend ? 'WHY IS IT CLOSED?' : holiday ? (early ? 'HOLIDAY EARLY-CLOSE REASON' : 'HOLIDAY INFORMATION') : st.reason === 'BREAK' ? 'SCHEDULED DAILY BREAK' : open ? 'SESSION DETAILS' : 'MARKET INFORMATION';
+      const next = US_EQUITY_HOLIDAYS.find(item => item.date >= p.iso);
+      const nextLabel = next ? next.name+' · '+next.date+(next.status === 'EARLY CLOSE' ? ' · Early close' : '') : 'Official calendar update pending';
+      const card = document.getElementById('holiday-alert-card');
+      if (card) card.innerHTML = '<div class="market-status-card '+cls+'"><div class="flex items-center justify-between gap-3"><div class="market-status-kicker">'+eyebrow+'</div><span class="market-status-badge shrink-0">'+badge+'</span></div><div class="mt-3 flex items-center gap-3"><span class="market-status-dot"></span><div class="min-w-0"><div class="text-[14px] sm:text-[15px] font-black tracking-wide text-white">'+headline+'</div><div class="mt-0.5 text-[11px] font-semibold opacity-80">'+marketName+'</div></div></div><div class="market-status-reason mt-3"><div class="min-w-0"><div class="market-status-kicker mb-1">'+reasonLabel+'</div><div class="text-[11px] leading-relaxed text-gray-200">'+st.detail+'</div></div></div><div class="mt-3 flex items-center justify-between gap-2 text-[10px]"><span class="text-gray-400">Next US exchange date: <strong class="text-gray-200">'+nextLabel+'</strong></span><span class="shrink-0 font-bold text-emerald-300">PKT</span></div></div><div class="mt-2 text-[9px] leading-relaxed text-gray-500">Weekly hours: OANDA published reference. Holiday dates: NYSE / Nasdaq cash-market calendar. Broker CFD hours may differ.</div>';
+      const grid = document.getElementById('full-holidays-grid');
+      if (grid) grid.innerHTML = US_EQUITY_HOLIDAYS.filter(item => item.date >= p.iso).slice(0,12).map(item => {
+        let close = '';
+        if (item.status === 'EARLY CLOSE') {
+          const parts = item.closeEt.split(' '), hm = parts[0].split(':').map(Number), hour = hm[0] % 12 + (parts[1] === 'PM' ? 12 : 0);
+          close = ' · '+formatPkt(zonedWallToUtc(Number(item.date.slice(0,4)),Number(item.date.slice(5,7)),Number(item.date.slice(8,10)),hour,hm[1],'America/New_York'));
         }
-        const early=h.status==='EARLY CLOSE';
-        return '<div class="sub-panel p-4 space-y-1.5"><div class="flex items-center justify-between"><span class="font-mono-num text-xs font-extrabold accent-text">'+h.date+'</span><span class="rounded px-2 py-0.5 text-[9px] font-extrabold '+(early?'bg-amber-500/15 text-amber-400':'bg-red-500/15 text-red-400')+'">'+h.status+'</span></div><div class="text-sm font-extrabold text-white">'+h.name+'</div><div class="text-[11px] '+(early?'text-amber-300':'text-red-300')+'">'+(early?'US cash market closes at '+h.closeEt+' ET'+close:'US cash equity market closed all day')+'</div><div class="text-[10px] text-gray-500">NYSE / Nasdaq calendar · Other CFD hours can vary.</div></div>';
+        const isEarly = item.status === 'EARLY CLOSE';
+        return '<div class="sub-panel p-4 space-y-1.5"><div class="flex items-center justify-between"><span class="font-mono-num text-xs font-extrabold accent-text">'+item.date+'</span><span class="rounded px-2 py-0.5 text-[9px] font-extrabold '+(isEarly?'bg-amber-500/15 text-amber-400':'bg-red-500/15 text-red-400')+'">'+item.status+'</span></div><div class="text-sm font-extrabold text-white">'+item.name+'</div><div class="text-[11px] '+(isEarly?'text-amber-300':'text-red-300')+'">'+(isEarly?'US cash-market early close at '+item.closeEt+' ET'+close:'US cash equity market closed all day')+'</div><div class="text-[10px] text-gray-500">NYSE / Nasdaq cash calendar · CFD hours may vary.</div></div>';
       }).join('');
       renderSelectedMarketStatus();
     }
@@ -1514,7 +1533,7 @@
       const time = d.toLocaleTimeString('en-US', { timeZone: 'Asia/Karachi', hour: 'numeric', minute: '2-digit', hour12: true });
       const date = d.toLocaleDateString('en-US', { timeZone: 'Asia/Karachi', weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' });
       const high = next.impact === 'HIGH';
-      const major = high && /\b(CPI|CONSUMER PRICE INDEX|CORE CPI|NON.?FARM|NFP|EMPLOYMENT SITUATION|FOMC|FEDERAL FUNDS RATE|INTEREST RATE DECISION|PCE PRICE INDEX|CORE PCE|GDP|GROSS DOMESTIC PRODUCT)\b/i.test(next.title);
+      const major = high && /\b(CPI|CONSUMER PRICE INDEX|CORE CPI|CORE INFLATION RATE|NON.?FARM|NFP|EMPLOYMENT SITUATION|FOMC|FEDERAL FUNDS RATE|INTEREST RATE DECISION|PCE PRICE INDEX|CORE PCE|PERSONAL CONSUMPTION EXPENDITURES|PRODUCER PRICE INDEX|PPI|RETAIL SALES|AVERAGE HOURLY EARNINGS|GDP|GROSS DOMESTIC PRODUCT)\b/i.test(next.title);
       box.innerHTML = `<div class="h-full flex flex-col items-center justify-center gap-3 px-4 py-5 text-center ${high ? 'high-news-card' : ''} ${major ? 'major-news-card' : ''}">
         <div class="flex flex-wrap items-center justify-center gap-2 text-[10px] font-extrabold tracking-wider">
           <span class="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-gray-200">${next.curr}</span>
