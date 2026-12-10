@@ -39,10 +39,17 @@ export default async function handler(req, res) {
     });
   }
 
-  // TradingView's importance labels can differ from Forex Factory on major releases.
-  // Keep source HIGH ratings and promote widely recognized market-moving releases.
-  const isMajorHighImpact = (title = "") => /(?:\bcore\s+)?(?:CPI\b|consumer price(?: index)?|inflation rate)|\bPCE\b|personal consumption expenditures|non[- ]?farm payroll|nonfarm employment|employment situation|employment change|average hourly earnings|producer price(?: index)?|\bPPI\b|retail sales|unemployment rate|initial jobless claims|ISM manufacturing PMI|FOMC|federal funds rate|interest rate decision|policy rate decision|monetary policy decision|central bank rate decision/i.test(title);
+  // Preserve the provider's impact labels; promote only explicitly named major releases.
   const isKnownMediumRelease = (title = "") => /\bGDP\s*3[- ]Month\s*Avg\b/i.test(title);
+  const isMajorHighImpact = (title = "") => !isKnownMediumRelease(title) && /(?:\bcore\s+)?(?:CPI\b|consumer price index|inflation rate)|\bPCE\b|personal consumption expenditures|non[- ]?farm payroll|nonfarm employment|employment situation|average hourly earnings|producer price index|\bPPI\b|retail sales|unemployment rate|initial jobless claims|ISM manufacturing PMI|GDP(?:\s+(?:q\/?q|y\/?y|growth|advance|preliminary))?|FOMC|federal funds rate|interest rate decision|policy rate decision|monetary policy decision|central bank rate decision|ECB rate decision|BoE rate decision|BoJ rate decision|RBA rate decision|BoC rate decision|SNB rate decision/i.test(title);
+  const classifyImpact = (ev) => {
+    const sourceImportance = Number(ev.importance);
+    if (isKnownMediumRelease(ev.title)) return { impact:"MED", reason:"Known medium-tier release" };
+    if (sourceImportance >= 2) return { impact:"HIGH", reason:"Calendar provider: high" };
+    if (isMajorHighImpact(ev.title)) return { impact:"HIGH", reason:"Major release title rule" };
+    if (sourceImportance === 1) return { impact:"MED", reason:"Calendar provider: medium" };
+    return null;
+  };
 
   const formatValue = (value, unit, scale) => {
     if (value === null || value === undefined || value === "") {
@@ -56,7 +63,7 @@ export default async function handler(req, res) {
     const params = new URLSearchParams({
       from: fromDate.toISOString(),
       to: toDate.toISOString(),
-      countries: "US,EU,GB,CA,JP,AU,NZ,CH,CN,IN,KR,SG,ZA,BR,MX,TR,ID,SA,DE,FR,IT,ES,NL,SE,NO,DK"
+      countries: "US,EU,GB,CA,JP,AU,NZ,CH,CN,IN,KR,SG,ZA,BR,MX,TR,ID,SA,DE,FR,IT,ES,NL,SE,NO,DK,PL,CZ,HU,RO,IL,TH,MY,PH,TW,HK,AE,CL,CO,PE"
     });
 
     const response = await fetch(
@@ -84,21 +91,23 @@ export default async function handler(req, res) {
     const events = data.result
       .filter((ev) => ev.date && ev.title && Number.isFinite(Date.parse(ev.date)))
       // TradingView importance: 0 = low, 1 = medium, 2 = high.
-      .filter((ev) => isKnownMediumRelease(ev.title) || Number(ev.importance) >= 1 || isMajorHighImpact(ev.title))
-      .map((ev) => ({
+      .map((ev) => ({ ev, classification: classifyImpact(ev) }))
+      .filter((item) => item.classification !== null)
+      .map(({ ev, classification }) => ({
         id: String(ev.id || `${ev.date}-${ev.title}`),
         utcIso: new Date(ev.date).toISOString(),
+        country: ev.country || null,
         curr: ev.currency || ({
-          US: "USD",
-          EU: "EUR",
-          GB: "GBP",
-          CA: "CAD",
-          JP: "JPY",
-          AU: "AUD",
-          NZ: "NZD",
-          CH: "CHF"
+          US: "USD", EU: "EUR", GB: "GBP", CA: "CAD", JP: "JPY", AU: "AUD", NZ: "NZD", CH: "CHF",
+          CN: "CNY", IN: "INR", KR: "KRW", SG: "SGD", ZA: "ZAR", BR: "BRL", MX: "MXN", TR: "TRY",
+          ID: "IDR", SA: "SAR", DE: "EUR", FR: "EUR", IT: "EUR", ES: "EUR", NL: "EUR", SE: "SEK",
+          NO: "NOK", DK: "DKK", PL: "PLN", CZ: "CZK", HU: "HUF", RO: "RON", IL: "ILS", TH: "THB",
+          MY: "MYR", PH: "PHP", TW: "TWD", HK: "HKD", AE: "AED", CL: "CLP", CO: "COP", PE: "PEN"
         }[ev.country] || ev.country || "OTHER"),
-        impact: isKnownMediumRelease(ev.title) ? "MED" : (Number(ev.importance) >= 2 || isMajorHighImpact(ev.title)) ? "HIGH" : "MED",
+        impact: classification.impact,
+        impactReason: classification.reason,
+        sourceImportance: Number.isFinite(Number(ev.importance)) ? Number(ev.importance) : null,
+        major: classification.impact === "HIGH" && isMajorHighImpact(ev.title),
         title: ev.title,
         actual: formatValue(ev.actual, ev.unit, ev.scale),
         fcst: formatValue(ev.forecast, ev.unit, ev.scale),
