@@ -41,7 +41,7 @@ export default async function handler(req, res) {
 
   // TradingView's importance labels can differ from Forex Factory on major releases.
   // Keep source HIGH ratings and promote widely recognized market-moving releases.
-  const isMajorHighImpact = (title = "") => /(?:\bcore\s+)?(?:CPI\b|consumer price(?: index)?|inflation rate)|\bPCE\b|personal consumption expenditures|non[- ]?farm payroll|nonfarm employment|employment situation|employment change|FOMC|federal funds rate|interest rate decision|policy rate decision|monetary policy decision|central bank rate decision|gross domestic product|\bGDP\b/i.test(title);
+  const isMajorHighImpact = (title = "") => /(?:\bcore\s+)?(?:CPI\b|consumer price(?: index)?|inflation rate)|\bPCE\b|personal consumption expenditures|non[- ]?farm payroll|nonfarm employment|employment situation|employment change|average hourly earnings|producer price(?: index)?|\bPPI\b|retail sales|unemployment rate|initial jobless claims|ISM manufacturing PMI|FOMC|federal funds rate|interest rate decision|policy rate decision|monetary policy decision|central bank rate decision|gross domestic product|\bGDP\b/i.test(title);
 
   const formatValue = (value, unit, scale) => {
     if (value === null || value === undefined || value === "") {
