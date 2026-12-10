@@ -1745,8 +1745,8 @@
         j.events.forEach(e => { if (e && e.utcIso && e.title) merged.set(`${e.utcIso}|${e.title}`, e); });
         ALL_LIVE_EVENTS = Array.from(merged.values()).sort((a, b) => Date.parse(a.utcIso) - Date.parse(b.utcIso));
         const status = document.getElementById('news-sync-status');
-        if (status) const highCount = j.impactCounts?.high ?? j.events.filter(e => e.impact === 'HIGH').length;
-        const medCount = j.impactCounts?.medium ?? j.events.filter(e => e.impact === 'MED').length;
+        const highCount = ALL_LIVE_EVENTS.filter(e => e.impact === 'HIGH').length;
+        const medCount = ALL_LIVE_EVENTS.filter(e => e.impact === 'MED').length;
         const syncedAt = j.updatedAt ? new Date(j.updatedAt).toLocaleTimeString('en-US',{timeZone:'Asia/Karachi',hour:'numeric',minute:'2-digit',hour12:true}) : '--';
         if (status) status.textContent = `● LIVE · ${ALL_LIVE_EVENTS.length} events · HIGH ${highCount} · MED ${medCount} · ${syncedAt} PKT`;
         renderCleanCalendar(); renderTerminalUpcomingStrip();
