@@ -11,6 +11,7 @@ function normalizeImpact(value) {
   const impact = String(value || "").toLowerCase();
   if (impact === "high") return "HIGH";
   if (impact === "medium") return "MED";
+  if (impact === "low") return "LOW";
   return null;
 }
 
@@ -123,7 +124,8 @@ export default async function handler(req, res) {
     count: events.length,
     impactCounts: {
       high: events.filter(event => event.impact === "HIGH").length,
-      medium: events.filter(event => event.impact === "MED").length
+      medium: events.filter(event => event.impact === "MED").length,
+      low: events.filter(event => event.impact === "LOW").length
     },
     events
   });
