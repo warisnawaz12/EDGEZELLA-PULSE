@@ -1885,24 +1885,11 @@
           <div class="text-sm sm:text-base font-black leading-snug text-white line-clamp-2">${next.title}</div>
           <div class="text-[10px] text-gray-400">${date} · ${time} PKT</div>
         </div>
-        <div class="shrink-0 min-w-[150px] sm:min-w-[205px] flex flex-col items-end justify-center border-l border-white/10 pl-3 sm:pl-6">
+        <div class="shrink-0 min-w-[145px] sm:min-w-[205px] flex flex-col items-end justify-center border-l border-white/10 pl-3 sm:pl-6">
           <div class="text-[9px] sm:text-[10px] font-bold uppercase tracking-[.14em] text-gray-500 text-right">${major ? 'MAJOR EVENT IN' : high ? 'HIGH-IMPACT IN' : medium ? 'MEDIUM-IMPACT IN' : 'LOW-IMPACT IN'}</div>
           <div data-news-countdown="${next.utcIso}" class="font-mono-num text-2xl sm:text-4xl lg:text-[2.65rem] font-black tracking-tight leading-none whitespace-nowrap ${high ? 'high-impact-countdown' : low ? 'text-sky-300' : 'accent-text'}">${formatNewsCountdown(next.utcIso)}</div>
           <div class="mt-1 text-[9px] text-gray-500">COUNTDOWN · PKT</div>
         </div>
-      </div>`;
-    }
-
-        <div class="flex flex-wrap items-center justify-center gap-2 text-[10px] font-extrabold tracking-wider">
-          <span class="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-gray-200">${next.curr}</span>
-          <span class="rounded-full border px-2.5 py-1 inline-flex items-center gap-2 ${high ? 'high-impact-pill border-red-500/40 bg-red-500/15 text-red-300' : medium ? 'border-amber-500/30 bg-amber-500/10 text-amber-300' : 'border-sky-500/30 bg-sky-500/10 text-sky-300'}">${high ? '<span class="impact-beacon impact-beacon-high"></span> HIGH IMPACT' : medium ? '<span class="impact-beacon impact-beacon-medium"></span> MEDIUM IMPACT' : 'LOW IMPACT'}</span>
-          ${major ? '<span class="major-news-tag rounded-full border border-red-400/40 bg-red-500/15 px-2.5 py-1 text-red-300">★ MAJOR EVENT</span>' : ''}
-          <span class="text-gray-400">${date} · ${time} PKT</span>
-        </div>
-        <div class="max-w-2xl text-base sm:text-lg font-black leading-snug text-white">${next.title}</div>
-        <div class="text-[10px] font-bold uppercase tracking-[0.22em] ${major ? 'text-red-300' : 'text-gray-500'}">${major ? 'Major market-moving release in' : high ? 'High-impact event in' : medium ? 'Medium-impact event in' : 'Low-impact event in'}</div>
-        <div data-news-countdown="${next.utcIso}" class="font-mono-num text-3xl sm:text-5xl font-black tracking-tight ${high ? 'high-impact-countdown' : low ? 'text-sky-300' : 'accent-text'}">${formatNewsCountdown(next.utcIso)}</div>
-        <div class="text-[10px] text-gray-500">Countdown refreshes every second · Pakistan Standard Time</div>
       </div>`;
     }
 
