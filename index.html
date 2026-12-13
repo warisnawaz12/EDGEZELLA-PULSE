@@ -1488,7 +1488,7 @@
         const open=zonedWallToUtc(base.getUTCFullYear(),base.getUTCMonth()+1,base.getUTCDate(),Math.floor(c.openMin/60),c.openMin%60,c.zone);
         const dayLabel=day===6?'SATURDAY':day===0?'SUNDAY':'FRIDAY AFTER CLOSE';
         const why=day===6?'Weekend closure · Saturday':day===0?'Weekend closure · Sunday before weekly open':'Weekly session has closed for the weekend';
-        return {state:'CLOSED',reason:'WEEKEND',title:dayLabel+' · MARKET CLOSED',detail:why,nextOpenAt:open,detailText:why+' · Reopens '+formatPkt(open),icon:'🔴'};
+        return {state:'CLOSED',reason:'WEEKEND',title:dayLabel+' · MARKET CLOSED',detail:why+' · Reopens '+formatPkt(open),nextOpenAt:open,detailText:why,icon:'🔴'};
       }
       if(day>=1&&day<=4&&mins>=c.breakStart&&mins<c.breakEnd) {
         const reopen=zonedWallToUtc(Number(p.year),Number(p.month),Number(p.day),Math.floor(c.breakEnd/60),c.breakEnd%60,c.zone);
