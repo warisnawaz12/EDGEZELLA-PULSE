@@ -358,7 +358,7 @@
       <section class="glass-card p-4 sm:p-5">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
           <div><div class="text-[11px] font-extrabold uppercase tracking-[.16em] accent-text">GLOBAL MARKET WATCH</div><h2 class="text-lg sm:text-xl font-black text-white">Market Opening &amp; Closing Times</h2><p class="text-[10px] text-gray-500 mt-1">Automatic local-time conversion · Pakistan Standard Time (PKT) · DST aware</p></div>
-          <span class="rounded-full border px-2.5 py-1 text-[9px] font-extrabold" style="border-color:rgba(var(--accent-rgb),.4);color:var(--accent)">LIVE SESSION CLOCK</span>
+          <div class="text-right"><span class="rounded-full border px-2.5 py-1 text-[9px] font-extrabold" style="border-color:rgba(var(--accent-rgb),.4);color:var(--accent)">LIVE SESSION CLOCK</span><div id="global-market-clock" class="mt-1 font-mono text-[12px] font-extrabold text-white">--:--:-- -- PKT</div><div id="global-market-date" class="text-[9px] text-gray-500">Loading date…</div></div>
         </div>
         <div id="global-market-board" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2.5"></div>
         <div class="mt-3 text-[9px] leading-relaxed text-gray-500">Forex and Gold weekly reference hours use Exness published schedules. US stocks follow NYSE/Nasdaq cash sessions and holiday notices. Crypto trades around the clock where supported; broker maintenance and instrument-specific exceptions can apply. Always verify the exact symbol in your Exness terminal.</div>
@@ -956,6 +956,8 @@
       setInterval(() => { renderHolidayAlerts(); renderTerminalUpcomingStrip(); renderSessions(); }, 30000);
       setInterval(updateMarketOpenCountdown, 1000);
       renderGlobalMarketBoard();
+      updateGlobalMarketClock();
+      setInterval(updateGlobalMarketClock, 1000);
       setInterval(renderGlobalMarketBoard, 1000);
       setInterval(() => fetchHolidayCalendar(true), 15 * 60 * 1000);
       document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now()-holidayCalendarFetchedAt > 5*60*1000) fetchHolidayCalendar(true); });
@@ -1574,6 +1576,14 @@
       return null;
     }
 
+    function updateGlobalMarketClock(){
+      const now=new Date();
+      const timeEl=document.getElementById('global-market-clock');
+      const dateEl=document.getElementById('global-market-date');
+      if(timeEl)timeEl.textContent=now.toLocaleTimeString('en-US',{timeZone:'Asia/Karachi',hour:'numeric',minute:'2-digit',second:'2-digit',hour12:true})+' PKT';
+      if(dateEl)dateEl.textContent=now.toLocaleDateString('en-US',{timeZone:'Asia/Karachi',weekday:'short',month:'short',day:'numeric',year:'numeric'});
+    }
+
     function renderGlobalMarketBoard(){
       const el=document.getElementById('global-market-board');if(!el)return;
       const now=new Date(),ny=getZonedParts(now,'America/New_York'),holiday=US_EQUITY_HOLIDAYS.find(h=>h.date===ny.iso);
@@ -1588,9 +1598,9 @@
       ];
       el.innerHTML=cards.map(c=>{
         const live=c.name==='CRYPTO';
+        const ev=c.name==='GOLD · XAUUSD'?gold:c.event;
         const open=live?true:(c.name==='GOLD · XAUUSD'?gold.open:c.event?.isOpen);
         const status=live?'OPEN 24/7':open?(ev?.status==='EARLY CLOSE'?'EARLY CLOSE':'OPEN'):(ev?.status?.includes('HOLIDAY')?'HOLIDAY CLOSED':'CLOSED');
-        const ev=c.name==='GOLD · XAUUSD'?gold:c.event;
         const target=ev?.target;
         const eventLabel=live?'NO WEEKLY CLOSE':ev?.label||'SCHEDULE CHECK';
         const eventTime=target?formatPkt(target):live?'24 hours · 7 days': 'Schedule unavailable';
