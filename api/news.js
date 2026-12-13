@@ -1,5 +1,3 @@
-import { MANUAL_EVENTS } from "./manual-news.js";
-
 const FF_WEEKLY_JSON = "https://nfs.faireconomy.media/ff_calendar_thisweek.json";
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -41,7 +39,7 @@ export default async function handler(req, res) {
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "GET, OPTIONS");
   // Forex Factory's own weekly export should not be requested on every 2-minute UI refresh.
-  res.setHeader("Cache-Control", "public, s-maxage=1800, stale-while-revalidate=3600");
+  res.setHeader("Cache-Control", "public, s-maxage=300, stale-while-revalidate=600");
 
   if (req.method === "OPTIONS") return res.status(200).end();
   if (req.method !== "GET") {
@@ -87,34 +85,16 @@ export default async function handler(req, res) {
     feedError = error?.message || "Forex Factory feed unavailable";
   }
 
-  // Keep future scheduled placeholders until Forex Factory publishes their week.
-  // Where the current weekly export exists, it always takes precedence.
-  const manualEvents = MANUAL_EVENTS
-    .filter(inRange)
-    .map(event => ({
-      ...event,
-      source: event.source || "Manually scheduled",
-      sourceType: "manual",
-      actual: event.actual || "-",
-      fcst: event.fcst || "-",
-      prev: event.prev || "-"
-    }));
-
-  const feedKeys = new Set(forexFactoryEvents.map(event =>
-    `${event.curr}|${event.utcIso}|${event.title.toLowerCase()}`
-  ));
-  const events = [
-    ...forexFactoryEvents,
-    ...manualEvents.filter(event =>
-      !feedKeys.has(`${event.curr}|${event.utcIso}|${event.title.toLowerCase()}`)
-    )
-  ].sort((a, b) => Date.parse(a.utcIso) - Date.parse(b.utcIso));
+  // Never invent future releases. Only events returned by the live Forex Factory feed are displayed.
+  const events = forexFactoryEvents
+    .filter(event => inRange(event))
+    .sort((a, b) => Date.parse(a.utcIso) - Date.parse(b.utcIso));
 
   return res.status(200).json({
     ok: true,
     source: forexFactoryUpdated
-      ? "Forex Factory official weekly JSON export + manually scheduled future releases"
-      : "Manually scheduled future releases (Forex Factory feed temporarily unavailable)",
+      ? "Forex Factory live weekly JSON export"
+      : "LIVE FEED UNAVAILABLE · no unverified placeholder events shown",
     sourceUrl: FF_WEEKLY_JSON,
     forexFactoryUpdated,
     feedError,
@@ -122,6 +102,7 @@ export default async function handler(req, res) {
     timezone: "UTC",
     displayTimezone: "Asia/Karachi",
     count: events.length,
+    feedStatus: forexFactoryUpdated ? "LIVE" : "OFFLINE",
     impactCounts: {
       high: events.filter(event => event.impact === "HIGH").length,
       medium: events.filter(event => event.impact === "MED").length,
