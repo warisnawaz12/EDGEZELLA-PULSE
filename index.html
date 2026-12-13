@@ -317,6 +317,14 @@
     @keyframes marketEarlyPulse{0%,100%{box-shadow:0 0 0 1px rgba(245,158,11,.08),0 0 15px rgba(245,158,11,.11)}50%{box-shadow:0 0 0 1px rgba(245,158,11,.2),0 0 29px rgba(245,158,11,.23)}}
     @media(prefers-reduced-motion:reduce){.global-market-card,.global-market-card::before{animation:none!important;transition:none!important}}
 
+
+    .terminal-news-frame{min-height:170px}
+    .terminal-news-frame #terminal-upcoming-strip>div{min-width:0;width:100%;max-width:100%;gap:clamp(6px,1.2vh,10px)!important;padding:10px clamp(10px,2vw,22px)!important;overflow:hidden}
+    .terminal-news-frame [data-news-countdown]{display:block;max-width:100%;font-size:clamp(1.65rem,4.2vw,2.75rem)!important;line-height:1.05!important;letter-spacing:-.045em!important;white-space:nowrap;font-variant-numeric:tabular-nums}
+    .terminal-news-frame .font-black.leading-snug{font-size:clamp(.9rem,1.6vw,1.1rem)!important;line-height:1.25!important;max-width:min(100%,760px)}
+    .terminal-news-frame .text-\\[10px\\]{line-height:1.25}
+    @media(max-width:640px){.terminal-news-frame [data-news-countdown]{font-size:clamp(1.45rem,7vw,2.15rem)!important}.terminal-news-frame #terminal-upcoming-strip>div{gap:7px!important;padding:9px 10px!important}}
+
   </style>
 </head>
 <body class="min-h-screen pb-24">
@@ -404,7 +412,7 @@
       <section class="grid grid-cols-1 lg:grid-cols-12 gap-4">
         <div id="holiday-alert-card" class="glass-card p-4 lg:col-span-4 flex flex-col justify-between"></div>
 
-        <div class="glass-card p-4 lg:col-span-8 border accent-border-soft">
+        <div class="glass-card p-3 sm:p-4 lg:col-span-8 border accent-border-soft terminal-news-shell">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-2">
               <span class="live-dot"></span>
@@ -412,10 +420,10 @@
             </div>
             <button onclick="switchTab('calendar')" class="text-xs font-bold accent-text hover:underline">Full Calendar →</button>
           </div>
-          <div class="mt-3 h-[250px] sm:h-[285px] w-full overflow-hidden rounded-xl border border-white/10 bg-[#090912]">
+          <div class="mt-2.5 h-[190px] sm:h-[205px] w-full overflow-hidden rounded-xl border border-white/10 bg-[#090912] terminal-news-frame">
             <div id="terminal-upcoming-strip" class="h-full w-full"></div>
           </div>
-          <p class="mt-2 text-[10px] text-gray-500">Live economic news API · Pakistan time (PKT) · Auto-refresh every 2 minutes</p>
+          <p class="mt-1.5 text-[9px] text-gray-500">Verified live economic calendar · PKT · refreshes every 2 minutes</p>
         </div>
       </section>
 
@@ -1846,7 +1854,9 @@
         .sort((a, b) => Date.parse(a.utcIso) - Date.parse(b.utcIso))[0];
 
       if (!next) {
-        box.innerHTML = '<div class="h-full flex flex-col items-center justify-center gap-2 px-4 text-center"><div class="text-xs font-bold text-gray-300">NO UPCOMING ECONOMIC NEWS</div><div class="text-[11px] text-gray-500">Waiting for the next live calendar update…</div></div>';
+        const heading = NEWS_FEED_STATE === 'OFFLINE' ? 'LIVE NEWS FEED TEMPORARILY UNAVAILABLE' : NEWS_FEED_STATE === 'LOADING' ? 'SYNCING LIVE ECONOMIC NEWS' : 'NO UPCOMING SCHEDULED RELEASES';
+        const detail = NEWS_FEED_STATE === 'OFFLINE' ? 'Keeping the panel ready · automatic retry in progress' : NEWS_FEED_STATE === 'LOADING' ? 'Fetching verified events from the live calendar…' : 'No future events are currently returned by the verified live feed.';
+        box.innerHTML = '<div class="h-full flex flex-col items-center justify-center gap-2 px-4 text-center"><span class="live-dot"></span><div class="text-[11px] sm:text-xs font-extrabold tracking-wide text-gray-200">'+heading+'</div><div class="text-[10px] text-gray-500 max-w-md">'+detail+'</div></div>';
         return;
       }
 
@@ -1891,6 +1901,7 @@
     }
 
     let ALL_LIVE_EVENTS = [];
+    let NEWS_FEED_STATE = 'LOADING';
     let calViewYear = new Date().getFullYear();
     let calViewMonth = new Date().getMonth();
     let selectedCalIso = (() => { const p = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Karachi', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date()); const v = t => p.find(x => x.type === t).value; return `${v('year')}-${v('month')}-${v('day')}`; })();
@@ -1945,6 +1956,7 @@
       const status = document.getElementById('news-sync-status');
       const response = await fetchWithTimeout('/api/news', 15000);
       if (!response || !response.ok) {
+        NEWS_FEED_STATE = 'OFFLINE';
         if (status) status.textContent = '● NEWS API UNAVAILABLE · retrying automatically';
         renderTerminalUpcomingStrip();
         return false;
@@ -1952,9 +1964,12 @@
       try {
         const payload = await response.json();
         if (!payload || !payload.ok || !Array.isArray(payload.events)) {
+          NEWS_FEED_STATE = 'OFFLINE';
           if (status) status.textContent = '● NEWS API RESPONSE INVALID · retrying automatically';
+          renderTerminalUpcomingStrip();
           return false;
         }
+        NEWS_FEED_STATE = payload.forexFactoryUpdated ? 'LIVE' : 'OFFLINE';
         ALL_LIVE_EVENTS = payload.events
           .filter(event => event && event.utcIso && event.title &&
             ['HIGH', 'MED', 'LOW'].includes(event.impact) &&
@@ -1977,6 +1992,7 @@
         updateUpcomingNewsCountdown();
         return true;
       } catch (error) {
+        NEWS_FEED_STATE = 'OFFLINE';
         if (status) status.textContent = '● NEWS DATA PARSE ERROR · retrying automatically';
         console.error('Economic calendar load failed:', error);
         renderTerminalUpcomingStrip();
