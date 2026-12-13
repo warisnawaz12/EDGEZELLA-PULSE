@@ -1543,9 +1543,8 @@
         const d=new Date(Date.UTC(+p.year,+p.month-1,+p.day));
         return {open:false,label:'NEXT MARKET REOPEN',target:zonedWallToUtc(d.getUTCFullYear(),d.getUTCMonth()+1,d.getUTCDate(),18,5,'America/New_York'),status:'DAILY BREAK'};
       }
-      let d=new Date(Date.UTC(+p.year,+p.month-1,+p.day));
-      if(mins<weeklyClose || day===5) return {open:true,label:'NEXT MARKET CLOSE',target:zonedWallToUtc(d.getUTCFullYear(),d.getUTCMonth()+1,d.getUTCDate(),16,58,'America/New_York'),status:'MARKET OPEN'};
-      return {open:true,label:'NEXT MARKET CLOSE',target:zonedWallToUtc(d.getUTCFullYear(),d.getUTCMonth()+1,d.getUTCDate(),16,58,'America/New_York'),status:'MARKET OPEN'};
+      const closeDate=new Date(Date.UTC(+p.year,+p.month-1,+p.day+((day===0||mins>=weeklyOpen)?1:0)));
+      return {open:true,label:'NEXT MARKET CLOSE',target:zonedWallToUtc(closeDate.getUTCFullYear(),closeDate.getUTCMonth()+1,closeDate.getUTCDate(),16,58,'America/New_York'),status:'MARKET OPEN'};
     }
     function renderGlobalMarketBoard(){
       const el=document.getElementById('global-market-board');if(!el)return;
