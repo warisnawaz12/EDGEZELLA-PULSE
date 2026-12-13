@@ -325,6 +325,14 @@
     .terminal-news-frame .text-\\[10px\\]{line-height:1.25}
     @media(max-width:640px){.terminal-news-frame [data-news-countdown]{font-size:clamp(1.45rem,7vw,2.15rem)!important}.terminal-news-frame #terminal-upcoming-strip>div{gap:7px!important;padding:9px 10px!important}}
 
+
+    .terminal-news-shell{min-width:0;align-self:start}
+    .terminal-news-frame{height:138px;min-height:138px}
+    @media(min-width:640px){.terminal-news-frame{height:150px;min-height:150px}}
+    .terminal-news-frame #terminal-upcoming-strip>div{min-width:0;width:100%;max-width:100%;overflow:hidden}
+    .terminal-news-frame [data-news-countdown]{font-variant-numeric:tabular-nums;letter-spacing:-.045em}
+    @media(max-width:480px){.terminal-news-frame #terminal-upcoming-strip>div{gap:10px;padding:8px 10px}.terminal-news-frame [data-news-countdown]{font-size:clamp(1.2rem,6vw,1.65rem)!important}.terminal-news-frame #terminal-upcoming-strip>div>div:last-child{min-width:112px}}
+
   </style>
 </head>
 <body class="min-h-screen pb-24">
@@ -420,7 +428,7 @@
             </div>
             <button onclick="switchTab('calendar')" class="text-xs font-bold accent-text hover:underline">Full Calendar →</button>
           </div>
-          <div class="mt-2.5 h-[190px] sm:h-[205px] w-full overflow-hidden rounded-xl border border-white/10 bg-[#090912] terminal-news-frame">
+          <div class="mt-2.5 h-[138px] sm:h-[150px] w-full overflow-hidden rounded-xl border border-white/10 bg-[#090912] terminal-news-frame">
             <div id="terminal-upcoming-strip" class="h-full w-full"></div>
           </div>
           <p class="mt-1.5 text-[9px] text-gray-500">Verified live economic calendar · PKT · refreshes every 2 minutes</p>
@@ -1855,8 +1863,8 @@
 
       if (!next) {
         const heading = NEWS_FEED_STATE === 'OFFLINE' ? 'LIVE NEWS FEED TEMPORARILY UNAVAILABLE' : NEWS_FEED_STATE === 'LOADING' ? 'SYNCING LIVE ECONOMIC NEWS' : 'NO UPCOMING SCHEDULED RELEASES';
-        const detail = NEWS_FEED_STATE === 'OFFLINE' ? 'Keeping the panel ready · automatic retry in progress' : NEWS_FEED_STATE === 'LOADING' ? 'Fetching verified events from the live calendar…' : 'No future events are currently returned by the verified live feed.';
-        box.innerHTML = '<div class="h-full flex flex-col items-center justify-center gap-2 px-4 text-center"><span class="live-dot"></span><div class="text-[11px] sm:text-xs font-extrabold tracking-wide text-gray-200">'+heading+'</div><div class="text-[10px] text-gray-500 max-w-md">'+detail+'</div></div>';
+        const detail = NEWS_FEED_STATE === 'OFFLINE' ? 'Automatic retry in progress' : NEWS_FEED_STATE === 'LOADING' ? 'Fetching verified live events…' : 'No future releases are currently listed by the live feed.';
+        box.innerHTML = '<div class="h-full w-full flex items-center justify-center gap-3 px-4 text-center"><span class="live-dot shrink-0"></span><div class="min-w-0"><div class="text-[11px] sm:text-xs font-extrabold tracking-wide text-gray-200">'+heading+'</div><div class="mt-1 text-[10px] text-gray-500">'+detail+'</div></div></div>';
         return;
       }
 
@@ -1867,7 +1875,24 @@
       const medium = next.impact === 'MED';
       const low = next.impact === 'LOW';
       const major = high && next.major === true;
-      box.innerHTML = `<div class="h-full flex flex-col items-center justify-center gap-3 px-4 py-5 text-center ${high ? 'high-news-card' : ''} ${major ? 'major-news-card' : ''}">
+      box.innerHTML = `<div class="h-full w-full flex flex-row items-center justify-between gap-4 sm:gap-6 px-4 sm:px-6 py-3 text-left ${high ? 'high-news-card' : ''} ${major ? 'major-news-card' : ''}">
+        <div class="min-w-0 flex-1 flex flex-col justify-center gap-2">
+          <div class="flex flex-wrap items-center gap-2 text-[10px] font-extrabold tracking-wider">
+            <span class="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-gray-200">${next.curr}</span>
+            <span class="rounded-full border px-2.5 py-1 inline-flex items-center gap-2 ${high ? 'high-impact-pill border-red-500/40 bg-red-500/15 text-red-300' : medium ? 'border-amber-500/30 bg-amber-500/10 text-amber-300' : 'border-sky-500/30 bg-sky-500/10 text-sky-300'}">${high ? '<span class="impact-beacon impact-beacon-high"></span> HIGH IMPACT' : medium ? '<span class="impact-beacon impact-beacon-medium"></span> MEDIUM IMPACT' : 'LOW IMPACT'}</span>
+            ${major ? '<span class="major-news-tag rounded-full border border-red-400/40 bg-red-500/15 px-2.5 py-1 text-red-300">★ MAJOR EVENT</span>' : ''}
+          </div>
+          <div class="text-sm sm:text-base font-black leading-snug text-white line-clamp-2">${next.title}</div>
+          <div class="text-[10px] text-gray-400">${date} · ${time} PKT</div>
+        </div>
+        <div class="shrink-0 min-w-[150px] sm:min-w-[205px] flex flex-col items-end justify-center border-l border-white/10 pl-3 sm:pl-6">
+          <div class="text-[9px] sm:text-[10px] font-bold uppercase tracking-[.14em] text-gray-500 text-right">${major ? 'MAJOR EVENT IN' : high ? 'HIGH-IMPACT IN' : medium ? 'MEDIUM-IMPACT IN' : 'LOW-IMPACT IN'}</div>
+          <div data-news-countdown="${next.utcIso}" class="font-mono-num text-2xl sm:text-4xl lg:text-[2.65rem] font-black tracking-tight leading-none whitespace-nowrap ${high ? 'high-impact-countdown' : low ? 'text-sky-300' : 'accent-text'}">${formatNewsCountdown(next.utcIso)}</div>
+          <div class="mt-1 text-[9px] text-gray-500">COUNTDOWN · PKT</div>
+        </div>
+      </div>`;
+    }
+
         <div class="flex flex-wrap items-center justify-center gap-2 text-[10px] font-extrabold tracking-wider">
           <span class="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-gray-200">${next.curr}</span>
           <span class="rounded-full border px-2.5 py-1 inline-flex items-center gap-2 ${high ? 'high-impact-pill border-red-500/40 bg-red-500/15 text-red-300' : medium ? 'border-amber-500/30 bg-amber-500/10 text-amber-300' : 'border-sky-500/30 bg-sky-500/10 text-sky-300'}">${high ? '<span class="impact-beacon impact-beacon-high"></span> HIGH IMPACT' : medium ? '<span class="impact-beacon impact-beacon-medium"></span> MEDIUM IMPACT' : 'LOW IMPACT'}</span>
