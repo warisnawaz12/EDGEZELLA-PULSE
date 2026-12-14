@@ -142,6 +142,14 @@
     @media (prefers-reduced-motion: reduce) { .market-status-dot,.market-status-dot::after,.market-status-card::after { animation:none !important; } }
     @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; } .app-layer { animation: none; } }
 
+    .bias-event-card{position:relative;overflow:hidden;border:1px solid rgba(255,255,255,.10);border-radius:12px;padding:11px 12px;background:linear-gradient(120deg,rgba(255,255,255,.045),rgba(0,0,0,.16));animation:biasEventIn .42s cubic-bezier(.2,.8,.2,1) both}
+    .bias-event-card.event-bull{border-left:3px solid #34d399}
+    .bias-event-card.event-bear{border-left:3px solid #fb7185}
+    .bias-event-card.event-neutral{border-left:3px solid #fbbf24}
+    .bias-event-live{animation:biasEventGlow 2.2s ease-in-out infinite}
+    @keyframes biasEventIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+    @keyframes biasEventGlow{0%,100%{box-shadow:0 0 0 rgba(52,211,153,0)}50%{box-shadow:0 0 18px rgba(52,211,153,.12)}}
+    @media(prefers-reduced-motion:reduce){.bias-event-card,.bias-event-live{animation:none!important}}
     .font-mono-num {
       font-family: 'JetBrains Mono', monospace;
       font-variant-numeric: tabular-nums;
@@ -2993,9 +3001,7 @@
       if (sym === 'XAUUSD') {
         const spot = await fetchYahooCandles('XAUUSD=X', tf);
         if (spot) return spot;
-        const fut = await fetchYahooCandles('GC=F', tf);
-        if (fut) return fut;
-        return null; // Never substitute tokenized gold for XAUUSD spot.
+        return null; // Never substitute futures or tokenized gold for XAUUSD spot.
       }
       if (info.yahooSym) return fetchYahooCandles(info.yahooSym, tf);
       if (sym === 'EURUSD') {
@@ -3129,6 +3135,25 @@
         `;
       }
 
+      let eventEl=document.getElementById('bias-event-timeline');
+      if(!eventEl&&heroEl){eventEl=document.createElement('div');eventEl.id='bias-event-timeline';eventEl.className='mt-3 sub-panel p-3.5';heroEl.insertAdjacentElement('afterend',eventEl);}
+      if(eventEl){
+        const eventRows=[];
+        ['1d','1h','5m'].forEach(tf=>{
+          const d=entry[tf];
+          (d?.events||[]).forEach(ev=>eventRows.push({...ev,tf}));
+        });
+        eventRows.sort((a,b)=>(b.time||0)-(a.time||0));
+        const unique=eventRows.filter((ev,i,arr)=>arr.findIndex(x=>x.type===ev.type&&x.title===ev.title&&x.level===ev.level)===i).slice(0,6);
+        eventEl.innerHTML='<div class="flex items-center justify-between gap-2 mb-2.5"><div class="text-[10px] font-black tracking-[.14em] text-gray-300">LIVE MARKET STRUCTURE EVENTS</div><span class="text-[9px] text-gray-500">CONFIRMED CLOSED-CANDLE EVENTS</span></div>'+
+          (unique.length?'<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">'+unique.map(ev=>{
+            const cls=ev.dir==='BULLISH'?'event-bull':ev.dir==='BEARISH'?'event-bear':'event-neutral';
+            const icon=ev.type==='LIQUIDITY'?'◉':'⌁';
+            const tm=ev.time?new Date(ev.time).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Karachi'})+' PKT':'--';
+            return '<div class="bias-event-card '+cls+'"><div class="flex items-center justify-between gap-2"><span class="text-[10px] font-black text-white">'+icon+' '+ev.title+'</span><span class="text-[9px] font-bold text-gray-400">'+ev.tf.toUpperCase()+'</span></div><div class="mt-1 text-[10px] text-gray-400">'+ev.detail+'</div><div class="mt-2 flex justify-between gap-2 text-[10px] font-mono-num"><span class="text-gray-300">Level: '+Number(ev.level).toFixed(info.decimals)+'</span><span class="text-gray-500">'+tm+'</span></div></div>';
+          }).join('')+'</div>':'<div class="rounded-lg border border-dashed border-white/10 px-3 py-4 text-center text-[10px] text-gray-500">No confirmed BOS, CHoCH or liquidity sweep in the latest completed candles. Monitoring swing levels…</div>');
+      }
+
       const tfMeta = [
         { key: '1d', title: '1D · DAILY STRUCTURE', sub: 'Macro Trend & PDH/PDL (45%)' },
         { key: '1h', title: '1H · INTRADAY FLOW', sub: 'Session BOS & Liquidity (35%)' },
@@ -3143,7 +3168,7 @@
               <div class="sub-panel p-3.5">
                 <div class="flex items-center justify-between">
                   <span class="text-xs font-extrabold text-white">${t.title}</span>
-                  <span class="rounded border px-2 py-0.5 text-[10px] font-bold bg-sky-500/10 text-sky-300 border-sky-500/20">TV GAUGE LIVE</span>
+                  <span class="rounded border px-2 py-0.5 text-[10px] font-bold bg-amber-500/10 text-amber-300 border-amber-500/20">NO VERIFIED CANDLES</span>
                 </div>
                 <div class="text-[10px] text-gray-500 mt-1">${t.sub}</div>
                 <div class="mt-2.5 text-[11px] text-gray-400">No verified completed candles available for this timeframe. TradingView gauge is separate reference data.</div>
@@ -3179,7 +3204,7 @@
           const isActive = s === sym;
           const shortBadge = tKey => {
             const x = e[tKey];
-            if (!x) return `<span class="text-sky-300 font-bold">TV</span>`;
+            if (!x) return `<span class="text-gray-500 font-bold">--</span>`;
             const cls = x.dir === 'BULLISH' ? 'text-emerald-400' : x.dir === 'BEARISH' ? 'text-red-400' : 'text-amber-300';
             const arrow = x.dir === 'BULLISH' ? '▲' : x.dir === 'BEARISH' ? '▼' : '•';
             return `<span class="${cls} font-bold">${arrow}</span>`;
