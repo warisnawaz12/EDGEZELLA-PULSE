@@ -1164,11 +1164,15 @@
     // official Binance API mirrors so one unreachable hostname cannot blank crypto.
     const BINANCE_API_HOSTS = ['data-api.binance.vision','api.binance.com','api1.binance.com','api2.binance.com','api3.binance.com'];
     async function fetchBinanceApi(path, ms = 4500) {
-      for (const host of BINANCE_API_HOSTS) {
-        const response = await fetchWithTimeout('https://' + host + path, ms);
-        if (response && response.ok) return response;
+      try {
+        return await Promise.any(BINANCE_API_HOSTS.map(async host => {
+          const response = await fetchWithTimeout('https://' + host + path, ms);
+          if (!response || !response.ok) throw new Error('Binance host unavailable: ' + host);
+          return response;
+        }));
+      } catch (e) {
+        return null;
       }
-      return null;
     }
 
     async function fetchYahooHistory(yahooSym) {
