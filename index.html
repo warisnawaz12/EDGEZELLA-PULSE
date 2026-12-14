@@ -2869,103 +2869,81 @@
       return 100 - (100 / (1 + (avgGain / avgLoss)));
     }
 
-    function analyzeCandles(candles) {
-      if (!candles || candles.length < 25) return null;
+    function findSwingPoints(candles, left=2, right=2) {
+      const highs=[], lows=[];
+      for (let i=left; i<candles.length-right; i++) {
+        let isHigh=true, isLow=true;
+        for (let j=i-left; j<=i+right; j++) {
+          if (j===i) continue;
+          if (candles[j].h >= candles[i].h) isHigh=false;
+          if (candles[j].l <= candles[i].l) isLow=false;
+        }
+        if (isHigh) highs.push({price:candles[i].h, time:candles[i].t, index:i});
+        if (isLow) lows.push({price:candles[i].l, time:candles[i].t, index:i});
+      }
+      return {highs,lows};
+    }
+
+    function analyzeCandles(rawCandles, timeframe) {
+      if (!Array.isArray(rawCandles) || rawCandles.length < 35) return null;
+      const duration = timeframe === '1d' ? 86400000 : timeframe === '1h' ? 3600000 : 300000;
+      const now = Date.now();
+      // Only completed candles can confirm BOS, CHoCH or a liquidity sweep.
+      const candles = rawCandles.filter(c => Number.isFinite(c.t) && c.t + duration <= now + 1000);
+      if (candles.length < 30) return null;
       const closes = candles.map(c => c.c);
-      const last = candles[candles.length - 1];
-      const lastClose = last.c;
-      const ema20 = calcEMA(closes, 20);
-      const ema50 = calcEMA(closes, Math.min(50, closes.length - 1));
-      const rsi = calcRSI(closes, 14);
-      const macd = calcMACD(closes);
-
-      // 1. Smart Money Price Action (CHoCH vs BOS + Exact Break Level)
-      const half = Math.min(8, Math.floor(candles.length / 4));
-      const recent = candles.slice(-half);
-      const prior = candles.slice(-half * 2, -half);
-      const older = candles.slice(-half * 3, -half * 2);
-      const rHigh = Math.max(...recent.map(x => x.h));
-      const rLow = Math.min(...recent.map(x => x.l));
-      const pHigh = Math.max(...prior.map(x => x.h));
-      const pLow = Math.min(...prior.map(x => x.l));
-      const oHigh = older.length ? Math.max(...older.map(x => x.h)) : pHigh;
-      const oLow = older.length ? Math.min(...older.map(x => x.l)) : pLow;
-      const wasBearish = pHigh <= oHigh && pLow < oLow;
-      const wasBullish = pHigh > oHigh && pLow >= oLow;
-
-      let structure = 'Range / Consolidation';
-      let paEvent = 'Inside Range';
-      let breakLvl = lastClose >= (pHigh + pLow) / 2 ? pHigh : pLow;
-      let structScore = 0;
-
-      if (lastClose > pHigh) {
-        paEvent = wasBearish ? 'Bullish CHoCH' : 'Bullish BOS';
-        structure = `${paEvent} @ ${pHigh.toFixed(2)}`;
-        breakLvl = pHigh;
-        structScore = wasBearish ? 1.75 : 1.5;
-      } else if (lastClose < pLow) {
-        paEvent = wasBullish ? 'Bearish CHoCH' : 'Bearish BOS';
-        structure = `${paEvent} @ ${pLow.toFixed(2)}`;
-        breakLvl = pLow;
-        structScore = wasBullish ? -1.75 : -1.5;
-      } else if (rHigh > pHigh && rLow >= pLow) {
-        paEvent = 'HH / HL Uptrend';
-        structure = `HH / HL (Break > ${pHigh.toFixed(2)})`;
-        breakLvl = pHigh;
-        structScore = 1;
-      } else if (rLow < pLow && rHigh <= pHigh) {
-        paEvent = 'LH / LL Downtrend';
-        structure = `LH / LL (Break < ${pLow.toFixed(2)})`;
-        breakLvl = pLow;
-        structScore = -1;
+      const last = candles[candles.length-1];
+      const priorBar = candles[candles.length-2];
+      const ema20=calcEMA(closes,20), ema50=calcEMA(closes,Math.min(50,closes.length-1));
+      const rsi=calcRSI(closes,14), macd=calcMACD(closes);
+      const pivots=findSwingPoints(candles,2,2);
+      const highs=pivots.highs.slice(-3), lows=pivots.lows.slice(-3);
+      if (highs.length<2 || lows.length<2) return null;
+      const lastHigh=highs[highs.length-1], prevHigh=highs[highs.length-2];
+      const lastLow=lows[lows.length-1], prevLow=lows[lows.length-2];
+      const trend = lastHigh.price>prevHigh.price && lastLow.price>prevLow.price ? 'BULLISH'
+        : lastHigh.price<prevHigh.price && lastLow.price<prevLow.price ? 'BEARISH' : 'RANGE';
+      const breakUp = priorBar.c<=lastHigh.price && last.c>lastHigh.price;
+      const breakDown = priorBar.c>=lastLow.price && last.c<lastLow.price;
+      let paEvent='Structure intact', structure=trend==='RANGE'?'Range / mixed swings':trend+' swing structure';
+      let breakLvl=last.c, structScore=trend==='BULLISH'?1:trend==='BEARISH'?-1:0;
+      if (breakUp) {
+        paEvent=trend==='BEARISH'?'Bullish CHoCH':'Bullish BOS';
+        structure=paEvent+' confirmed'; breakLvl=lastHigh.price; structScore=trend==='BEARISH'?2:1.6;
+      } else if (breakDown) {
+        paEvent=trend==='BULLISH'?'Bearish CHoCH':'Bearish BOS';
+        structure=paEvent+' confirmed'; breakLvl=lastLow.price; structScore=trend==='BULLISH'?-2:-1.6;
       }
-
-      // 2. Liquidity Sweep Detection (BSL/SSL Stop Hunt)
-      let sweepNote = 'No Recent Sweep';
-      let sweepScore = 0;
-      const last3 = candles.slice(-3);
-      const sweptLow = last3.some(c => c.l < pLow && c.c > pLow);
-      const sweptHigh = last3.some(c => c.h > pHigh && c.c < pHigh);
-      if (sweptLow && !sweptHigh) { sweepNote = 'SSL Swept (Bullish Reversal)'; sweepScore = 1.25; }
-      else if (sweptHigh && !sweptLow) { sweepNote = 'BSL Swept (Bearish Reversal)'; sweepScore = -1.25; }
-
-      // 3. Premium / Discount Zone (Equilibrium 50%)
-      const swingHigh = Math.max(rHigh, pHigh);
-      const swingLow = Math.min(rLow, pLow);
-      const eq = (swingHigh + swingLow) / 2;
-      const zone = lastClose >= eq ? 'Premium (Above 50%)' : 'Discount (Below 50%)';
-
-      // 4. Confluence Score (-6 to +6)
-      let score = 0;
-      let bullConfs = 0, bearConfs = 0;
-      if (ema20 != null) {
-        if (lastClose > ema20) { score += 1; bullConfs++; } else { score -= 1; bearConfs++; }
-      }
-      if (ema20 != null && ema50 != null) {
-        if (ema20 > ema50) { score += 1.25; bullConfs++; } else { score -= 1.25; bearConfs++; }
-      }
-      if (macd) {
-        if (macd.hist > 0) { score += 1; bullConfs++; } else if (macd.hist < 0) { score -= 1; bearConfs++; }
-      }
-      if (rsi != null) {
-        if (rsi >= 55) { score += 1; bullConfs++; }
-        else if (rsi <= 45) { score -= 1; bearConfs++; }
-      }
-      if (structScore > 0) bullConfs++; else if (structScore < 0) bearConfs++;
-      score += structScore + sweepScore;
-      if (sweepScore > 0) bullConfs++; else if (sweepScore < 0) bearConfs++;
-
-      let dir = 'NEUTRAL', label = 'NEUTRAL';
-      if (score >= 3.0) { dir = 'BULLISH'; label = 'STRONG BULLISH'; }
-      else if (score >= 1.2) { dir = 'BULLISH'; label = 'BULLISH'; }
-      else if (score <= -3.0) { dir = 'BEARISH'; label = 'STRONG BEARISH'; }
-      else if (score <= -1.2) { dir = 'BEARISH'; label = 'BEARISH'; }
-
-      return {
-        dir, label, score, ema20, ema50, rsi, macd,
-        structure, paEvent, breakLvl, pHigh, pLow, sweepNote, zone, eq, swingHigh, swingLow,
-        lastClose, bullConfs, bearConfs
-      };
+      const recent=candles.slice(-3);
+      const sweptHigh=recent.some(c=>c.h>lastHigh.price && c.c<lastHigh.price);
+      const sweptLow=recent.some(c=>c.l<lastLow.price && c.c>lastLow.price);
+      let sweepNote='No confirmed sweep', sweepScore=0, liquiditySide='NONE', liquidityLevel=null;
+      if (sweptHigh && !sweptLow) {
+        sweepNote='BSL HUNTED · rejection confirmed'; sweepScore=-1.1; liquiditySide='BSL'; liquidityLevel=lastHigh.price;
+      } else if (sweptLow && !sweptHigh) {
+        sweepNote='SSL HUNTED · reclaim confirmed'; sweepScore=1.1; liquiditySide='SSL'; liquidityLevel=lastLow.price;
+      } else if (sweptHigh && sweptLow) sweepNote='Both sides swept · conflicting';
+      const swingHigh=Math.max(lastHigh.price,prevHigh.price);
+      const swingLow=Math.min(lastLow.price,prevLow.price);
+      const eq=(swingHigh+swingLow)/2;
+      const zone=last.c>=eq?'Premium':'Discount';
+      let score=structScore+sweepScore, bullConfs=0, bearConfs=0;
+      const add=(v)=>{score+=v;if(v>0)bullConfs++;else if(v<0)bearConfs++;};
+      if(ema20!=null)add(last.c>ema20?0.7:-0.7);
+      if(ema20!=null&&ema50!=null)add(ema20>ema50?0.9:-0.9);
+      if(macd&&macd.hist!==0)add(macd.hist>0?0.6:-0.6);
+      if(rsi!=null){if(rsi>=55)add(0.5);else if(rsi<=45)add(-0.5);}
+      if(structScore!==0){if(structScore>0)bullConfs++;else bearConfs++;}
+      if(sweepScore!==0){if(sweepScore>0)bullConfs++;else bearConfs++;}
+      let dir='NEUTRAL',label='NEUTRAL';
+      if(score>=2.2){dir='BULLISH';label='BULLISH BIAS';}
+      else if(score<=-2.2){dir='BEARISH';label='BEARISH BIAS';}
+      const events=[];
+      if(liquiditySide!=='NONE')events.push({type:'LIQUIDITY',title:liquiditySide+' LIQUIDITY HUNTED',detail:'Rejection back through '+liquiditySide+' level',level:liquidityLevel,time:last.t,dir:liquiditySide==='SSL'?'BULLISH':'BEARISH'});
+      if(paEvent.includes('BOS')||paEvent.includes('CHoCH'))events.push({type:'STRUCTURE',title:paEvent+' CONFIRMED',detail:'Candle close beyond swing level',level:breakLvl,time:last.t,dir:paEvent.startsWith('Bullish')?'BULLISH':'BEARISH'});
+      return {dir,label,score,ema20,ema50,rsi,macd,structure,paEvent,breakLvl,pHigh:lastHigh.price,pLow:lastLow.price,
+        prevHigh:prevHigh.price,prevLow:prevLow.price,sweepNote,liquiditySide,liquidityLevel,zone,eq,swingHigh,swingLow,
+        lastClose:last.c,bullConfs,bearConfs,events,candleTime:last.t,closedCandles:candles.length,trend};
     }
 
     async function fetchBinanceCandles(sym, interval) {
@@ -3017,7 +2995,7 @@
         if (spot) return spot;
         const fut = await fetchYahooCandles('GC=F', tf);
         if (fut) return fut;
-        return fetchBinanceCandles('PAXGUSDT', tf); // Offline preview mirror
+        return null; // Never substitute tokenized gold for XAUUSD spot.
       }
       if (info.yahooSym) return fetchYahooCandles(info.yahooSym, tf);
       if (sym === 'EURUSD') {
@@ -3077,73 +3055,50 @@
     }
 
     async function fetchAllBiasData(manual = false) {
-      const statusEl = document.getElementById('bias-sync-status');
-      if (statusEl) statusEl.textContent = '↻ Analyzing live candles...';
-      if (manual) mountTVTechnicalGauges();
-
-      const syms = Object.keys(SYMBOLS);
-      await Promise.all(syms.map(async sym => {
-        const [c1d, c1h, c5m] = await Promise.all([
-          fetchCandlesForSymbol(sym, '1d'),
-          fetchCandlesForSymbol(sym, '1h'),
-          fetchCandlesForSymbol(sym, '5m')
+      const statusEl=document.getElementById('bias-sync-status');
+      if(statusEl)statusEl.textContent='↻ Checking completed live candles…';
+      if(manual)mountTVTechnicalGauges();
+      const syms=Object.keys(SYMBOLS);
+      await Promise.all(syms.map(async sym=>{
+        const [c1d,c1h,c5m]=await Promise.all([
+          fetchCandlesForSymbol(sym,'1d'),fetchCandlesForSymbol(sym,'1h'),fetchCandlesForSymbol(sym,'5m')
         ]);
-        const prev = BIAS_CACHE[sym] || {};
-        BIAS_CACHE[sym] = {
-          '1d': analyzeCandles(c1d) || prev['1d'] || null,
-          '1h': analyzeCandles(c1h) || prev['1h'] || null,
-          '5m': analyzeCandles(c5m) || prev['5m'] || null,
-          updatedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        const old=BIAS_CACHE[sym]||{};
+        const d1=analyzeCandles(c1d,'1d'),h1=analyzeCandles(c1h,'1h'),m5=analyzeCandles(c5m,'5m');
+        BIAS_CACHE[sym]={
+          '1d':d1,'1h':h1,'5m':m5,
+          updatedAt:new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'}),
+          feedStatus:[c1d,c1h,c5m].some(Boolean)?'LIVE':'UNAVAILABLE',
+          source:sym==='BTCUSDT'||sym==='ETHUSDT'?'Binance Spot':sym==='XAUUSD'?'Yahoo XAUUSD spot reference':sym==='USTEC'?'Nasdaq futures reference':sym==='US30'?'Dow futures reference':sym==='USOIL'?'WTI futures reference':'Yahoo FX reference'
         };
       }));
-
-      const loadedCount = syms.filter(s => BIAS_CACHE[s] && (BIAS_CACHE[s]['1d'] || BIAS_CACHE[s]['1h'] || BIAS_CACHE[s]['5m'])).length;
-      if (statusEl) {
-        statusEl.textContent = `● ${loadedCount}/${syms.length} Candle Feeds + 7/7 TV Gauges Live (${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})`;
-      }
+      const loaded=syms.filter(s=>BIAS_CACHE[s]?.['1d']||BIAS_CACHE[s]?.['1h']||BIAS_CACHE[s]?.['5m']).length;
+      if(statusEl)statusEl.textContent=loaded+'/'+syms.length+' instruments · completed candles only · refreshed '+new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
       renderBiasSection(false);
-      if (manual) openToast('Live Institutional Bias & TradingView Gauges updated!');
+      if(manual)openToast('Market structure scan refreshed. Unavailable feeds are not replaced with old signals.');
     }
 
     function computeOverallBias(entry) {
-      if (!entry || (!entry['1d'] && !entry['1h'] && !entry['5m'])) {
-        return {
-          dir: 'TV_ONLY',
-          label: 'USE TV GAUGES BELOW',
-          pct: 0,
-          confs: '0/6',
-          summary: 'TradingView 26-indicator live gauges below are active for this pair. (Candle proxy feed is restricted in offline preview; full 6-factor confluence runs automatically on Vercel/GitHub.)'
-        };
-      }
-      const d1 = entry['1d'], h1 = entry['1h'], m5 = entry['5m'];
-      const w1d = d1 ? d1.score * 0.45 : 0;
-      const w1h = h1 ? h1.score * 0.35 : 0;
-      const w5m = m5 ? m5.score * 0.20 : 0;
-      const total = w1d + w1h + w5m;
-      const maxWeight = (d1 ? 5.5 * 0.45 : 0) + (h1 ? 5.5 * 0.35 : 0) + (m5 ? 5.5 * 0.20 : 0);
-      const norm = maxWeight > 0 ? Math.round((Math.abs(total) / maxWeight) * 100) : 0;
-
-      let dir = 'NEUTRAL', label = 'NEUTRAL / RANGE';
-      if (total >= 2.2) { dir = 'BULLISH'; label = 'STRONG BULLISH'; }
-      else if (total >= 0.85) { dir = 'BULLISH'; label = 'BULLISH BIAS'; }
-      else if (total <= -2.2) { dir = 'BEARISH'; label = 'STRONG BEARISH'; }
-      else if (total <= -0.85) { dir = 'BEARISH'; label = 'BEARISH BIAS'; }
-
-      const ref = h1 || d1 || m5;
-      const confCount = dir === 'BULLISH' ? `${ref.bullConfs}/6 Bullish Confirmations` : dir === 'BEARISH' ? `${ref.bearConfs}/6 Bearish Confirmations` : 'Mixed Confirmations';
-      const actionHint = dir === 'BULLISH'
-        ? `Price Action: <strong>${ref.paEvent}</strong> (Break Lvl: ${ref.breakLvl.toFixed(2)}) · ${ref.sweepNote} · ${ref.zone} — Bias is <strong>UP</strong>, look for pullback Buys.`
-        : dir === 'BEARISH'
-        ? `Price Action: <strong>${ref.paEvent}</strong> (Break Lvl: ${ref.breakLvl.toFixed(2)}) · ${ref.sweepNote} · ${ref.zone} — Bias is <strong>DOWN</strong>, look for pullback Sells.`
-        : `Price Action: <strong>${ref.paEvent}</strong> (Watch ${ref.pHigh.toFixed(2)} High / ${ref.pLow.toFixed(2)} Low) — wait for clean 1H BOS/CHoCH.`;
-
-      return { dir, label, pct: Math.min(99, Math.max(52, norm + 38)), confs: confCount, summary: actionHint };
+      const d1=entry?.['1d'],h1=entry?.['1h'],m5=entry?.['5m'];
+      if(!d1&&!h1&&!m5)return {dir:'NO_DATA',label:'WAITING FOR VERIFIED DATA',pct:0,confs:'--',summary:'No verified completed-candle feed is available. No previous signal is being carried forward.'};
+      const parts=[{d:d1,w:.45},{d:h1,w:.35},{d:m5,w:.20}].filter(x=>x.d);
+      const weight=parts.reduce((a,x)=>a+x.w,0);
+      const total=parts.reduce((a,x)=>a+x.d.score*x.w,0)/(weight||1);
+      let dir='NEUTRAL',label='NEUTRAL / MIXED';
+      if(total>=1.35){dir='BULLISH';label='BULLISH BIAS';}
+      else if(total<=-1.35){dir='BEARISH';label='BEARISH BIAS';}
+      const ref=h1||d1||m5;
+      const aligned=parts.filter(x=>x.d.dir===dir).length;
+      const confs=dir==='BULLISH'?ref.bullConfs+' bullish factors':dir==='BEARISH'?ref.bearConfs+' bearish factors':aligned+'/'+parts.length+' timeframe alignment';
+      const pct=0;
+      const summary='1D / 1H / 5M weighted structure: '+(d1?d1.dir:'N/A')+' / '+(h1?h1.dir:'N/A')+' / '+(m5?m5.dir:'N/A')+'. This is a directional score, not a probability.';
+      return {dir,label,pct,confs,summary,score:total,alignment:aligned,available:parts.length};
     }
 
     function biasBadgeClass(dir) {
       if (dir === 'BULLISH') return 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30';
       if (dir === 'BEARISH') return 'bg-red-500/15 text-red-400 border-red-500/30';
-      if (dir === 'TV_ONLY') return 'bg-sky-500/15 text-sky-300 border-sky-500/30';
+      if (dir === 'TV_ONLY' || dir === 'NO_DATA') return 'bg-sky-500/15 text-sky-300 border-sky-500/30';
       return 'bg-amber-500/15 text-amber-300 border-amber-500/30';
     }
 
@@ -3162,11 +3117,11 @@
               <div class="text-[11px] font-bold uppercase tracking-wider text-gray-400">${sym} PRO CONFLUENCE BIAS</div>
               <div class="mt-1 flex flex-wrap items-center gap-2.5">
                 <span class="rounded-lg border px-3 py-1 text-sm font-black tracking-wide ${biasBadgeClass(overall.dir)}">${overall.dir === 'BULLISH' ? '▲ ' : overall.dir === 'BEARISH' ? '▼ ' : ''}${overall.label}</span>
-                ${overall.pct > 0 ? `<span class="font-mono-num text-xs font-bold text-white">${overall.confs} · ${overall.pct}% Strength</span>` : ''}
+                ${overall.pct > 0 ? `<span class="font-mono-num text-xs font-bold text-white">${overall.confs} · ${overall.pct}% Strength</span>` : `<span class="font-mono-num text-xs font-bold text-gray-300">${overall.confs} · Directional score only</span>`}
               </div>
             </div>
             <div class="text-right text-[11px] text-gray-400">
-              <div>Feed: <strong class="text-white">${info.tvSymbol}</strong></div>
+              <div>Chart: <strong class="text-white">${info.tvSymbol}</strong></div><div>Analysis source: <strong class="text-white">${entry.source || 'No verified feed'}</strong></div><div>Status: <strong class="text-white">${entry.feedStatus || 'UNAVAILABLE'}</strong></div>
               <div>Analyzed: <span class="font-mono-num text-gray-300">${entry.updatedAt || '--:--'}</span></div>
             </div>
           </div>
@@ -3191,7 +3146,7 @@
                   <span class="rounded border px-2 py-0.5 text-[10px] font-bold bg-sky-500/10 text-sky-300 border-sky-500/20">TV GAUGE LIVE</span>
                 </div>
                 <div class="text-[10px] text-gray-500 mt-1">${t.sub}</div>
-                <div class="mt-2.5 text-[11px] text-gray-400">See TradingView ${t.key.toUpperCase()} gauge below (full 6-factor candle breakdown runs live on Vercel).</div>
+                <div class="mt-2.5 text-[11px] text-gray-400">No verified completed candles available for this timeframe. TradingView gauge is separate reference data.</div>
               </div>
             `;
           }
@@ -3233,7 +3188,7 @@
             <button onclick="selectChartSymbol('${s}')" class="text-left rounded-xl border p-3 transition ${isActive ? 'border-[var(--accent)] bg-[var(--accent-soft)]' : 'border-white/10 bg-[#090912]/80 hover:border-white/25'}">
               <div class="flex items-center justify-between gap-2">
                 <span class="text-xs font-black text-white">${s}</span>
-                <span class="rounded border px-1.5 py-0.5 text-[9px] font-black ${biasBadgeClass(ov.dir)}">${ov.dir === 'TV_ONLY' ? 'TV LIVE' : ov.dir}</span>
+                <span class="rounded border px-1.5 py-0.5 text-[9px] font-black ${biasBadgeClass(ov.dir)}">${ov.dir === 'NO_DATA' ? 'NO DATA' : ov.dir}</span>
               </div>
               <div class="mt-2 flex items-center justify-between text-[10px] font-mono-num text-gray-400">
                 <span>1D: ${shortBadge('1d')}</span>
