@@ -3445,6 +3445,7 @@
         allGrid.innerHTML = Object.keys(SYMBOLS).map(s => {
           const e = BIAS_CACHE[s] || {};
           const ov = computeOverallBias(e);
+          const pairPlan = getBiasAlignedTradePlan(ov, e);
           const isActive = s === sym;
           const shortBadge = tKey => {
             const x = e[tKey];
@@ -3464,7 +3465,7 @@
                 <span>1H: ${shortBadge('1h')}</span>
                 <span>5m: ${shortBadge('5m')}</span>
               </div>
-              <div class="mt-2 border-t border-white/[.07] pt-2 text-[9px] font-bold ${e['5m']?.directionalConfirmation?.status==='CONFIRMED'?(e['5m'].directionalConfirmation.dir==='BULLISH'?'text-emerald-300':'text-rose-300'):e['5m']?.directionalConfirmation?.status==='WATCH'?'text-amber-300':'text-gray-500'}">${e['5m']?.directionalConfirmation?.title||'WAITING FOR CONFIRMATION'}</div>
+              <div class="mt-2 border-t border-white/[.07] pt-2 text-[9px] font-bold ${pairPlan.status==='CONFIRMED'?(pairPlan.dir==='BULLISH'?'text-emerald-300':'text-rose-300'):pairPlan.status==='WATCH'?'text-amber-300':'text-gray-400'}">${pairPlan.title}</div>
             </button>
           `;
         }).join('');
