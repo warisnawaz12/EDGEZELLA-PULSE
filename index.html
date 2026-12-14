@@ -1046,7 +1046,7 @@
       setInterval(updateUpcomingNewsCountdown, 1000);
       setInterval(renderSelectedMarketStatus, 1000);
       setInterval(fetchAllMarketsLive, 15000);
-      setInterval(fetchAllBiasData, 15000);
+      setInterval(fetchAllBiasData, 30000);
       setInterval(fetchBinanceData, 8000);
       setInterval(() => { renderHolidayAlerts(); renderTerminalUpcomingStrip(); renderSessions(); }, 30000);
       setInterval(updateMarketOpenCountdown, 1000);
@@ -2911,8 +2911,9 @@
       const lastLow=lows[lows.length-1], prevLow=lows[lows.length-2];
       const trend = lastHigh.price>prevHigh.price && lastLow.price>prevLow.price ? 'BULLISH'
         : lastHigh.price<prevHigh.price && lastLow.price<prevLow.price ? 'BEARISH' : 'RANGE';
-      const breakUp = priorBar.c<=lastHigh.price && last.c>lastHigh.price;
-      const breakDown = priorBar.c>=lastLow.price && last.c<lastLow.price;
+      const recentBreaks=candles.slice(-4).map((c,i,a)=>({c,prev:a[i-1]})).filter(x=>x.prev);
+      const breakUp=recentBreaks.some(x=>x.prev.c<=lastHigh.price&&x.c.c>lastHigh.price);
+      const breakDown=recentBreaks.some(x=>x.prev.c>=lastLow.price&&x.c.c<lastLow.price);
       let paEvent='Structure intact', structure=trend==='RANGE'?'Range / mixed swings':trend+' swing structure';
       let breakLvl=last.c, structScore=trend==='BULLISH'?1:trend==='BEARISH'?-1:0;
       if (breakUp) {
@@ -2947,7 +2948,12 @@
       if(score>=2.2){dir='BULLISH';label='BULLISH BIAS';}
       else if(score<=-2.2){dir='BEARISH';label='BEARISH BIAS';}
       const events=[];
-      if(liquiditySide!=='NONE')events.push({type:'LIQUIDITY',title:liquiditySide+' LIQUIDITY HUNTED',detail:'Rejection back through '+liquiditySide+' level',level:liquidityLevel,time:last.t,dir:liquiditySide==='SSL'?'BULLISH':'BEARISH'});
+      const equalTolerance=Math.max((swingHigh-swingLow)*0.0008,Math.abs(last.c)*0.00005);
+      const equalHighs=highs.slice(-2).every(x=>Math.abs(x.price-lastHigh.price)<=equalTolerance);
+      const equalLows=lows.slice(-2).every(x=>Math.abs(x.price-lastLow.price)<=equalTolerance);
+      if(equalHighs)events.push({type:'POOL',title:'EQUAL HIGHS · BSL POOL',detail:'Similar swing highs detected; liquidity may rest above',level:lastHigh.price,time:lastHigh.time,dir:'NEUTRAL'});
+      if(equalLows)events.push({type:'POOL',title:'EQUAL LOWS · SSL POOL',detail:'Similar swing lows detected; liquidity may rest below',level:lastLow.price,time:lastLow.time,dir:'NEUTRAL'});
+      if(liquiditySide!=='NONE')events.push({type:'LIQUIDITY',title:liquiditySide+' LIQUIDITY HUNTED',detail:'Wick swept the swing level and candle closed back through it',level:liquidityLevel,time:last.t,dir:liquiditySide==='SSL'?'BULLISH':'BEARISH'});
       if(paEvent.includes('BOS')||paEvent.includes('CHoCH'))events.push({type:'STRUCTURE',title:paEvent+' CONFIRMED',detail:'Candle close beyond swing level',level:breakLvl,time:last.t,dir:paEvent.startsWith('Bullish')?'BULLISH':'BEARISH'});
       return {dir,label,score,ema20,ema50,rsi,macd,structure,paEvent,breakLvl,pHigh:lastHigh.price,pLow:lastLow.price,
         prevHigh:prevHigh.price,prevLow:prevLow.price,sweepNote,liquiditySide,liquidityLevel,zone,eq,swingHigh,swingLow,
@@ -3146,7 +3152,7 @@
         eventRows.sort((a,b)=>(b.time||0)-(a.time||0));
         const unique=eventRows.filter((ev,i,arr)=>arr.findIndex(x=>x.type===ev.type&&x.title===ev.title&&x.level===ev.level)===i).slice(0,6);
         eventEl.innerHTML='<div class="flex items-center justify-between gap-2 mb-2.5"><div class="text-[10px] font-black tracking-[.14em] text-gray-300">LIVE MARKET STRUCTURE EVENTS</div><span class="text-[9px] text-gray-500">CONFIRMED CLOSED-CANDLE EVENTS</span></div>'+
-          (unique.length?'<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">'+unique.map(ev=>{
+          ((!entry['1d']&&!entry['1h']&&!entry['5m'])?'<div class="rounded-lg border border-dashed border-white/10 px-3 py-4 text-center text-[10px] text-amber-300">No verified completed-candle feed. Waiting for source data…</div>':unique.length?'<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">'+unique.map(ev=>{
             const cls=ev.dir==='BULLISH'?'event-bull':ev.dir==='BEARISH'?'event-bear':'event-neutral';
             const icon=ev.type==='LIQUIDITY'?'◉':'⌁';
             const tm=ev.time?new Date(ev.time).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Karachi'})+' PKT':'--';
