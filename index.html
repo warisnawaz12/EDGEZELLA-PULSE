@@ -3044,9 +3044,47 @@
         level:liquidityLevel,time:sweepEvent.time,dir:sweepEvent.directionConfirmed?(liquiditySide==='SSL'?'BULLISH':'BEARISH'):'NEUTRAL'
       });
       if(breakEvent)events.push({type:'STRUCTURE',title:paEvent.toUpperCase()+' CONFIRMED',detail:'Completed candle closed beyond a previously confirmed swing level',level:breakLvl,time:breakEvent.time,dir:breakEvent.direction});
+
+      // One clear directional readout: use only completed-candle confirmations.
+      // A sweep alone remains a watch; BOS/CHoCH or post-sweep follow-through can confirm.
+      const confirmationCandidates=[];
+      if(breakEvent)confirmationCandidates.push({
+        time:breakEvent.time,dir:breakEvent.direction,confirmed:true,
+        title:paEvent.toUpperCase()+' · '+breakEvent.direction+' CONFIRMED',
+        detail:'A completed candle closed beyond a previously confirmed swing level. Directional follow-through is possible; wait for a retest and your own entry trigger.',
+        source:paEvent
+      });
+      if(sweepEvent&&sweepEvent.side!=='BOTH'){
+        const sweepDir=sweepEvent.side==='SSL'?'BULLISH':'BEARISH';
+        confirmationCandidates.push(sweepEvent.directionConfirmed?{
+          time:sweepEvent.confirmationTime||sweepEvent.time,dir:sweepDir,confirmed:true,
+          title:sweepEvent.side+' SWEEP · '+sweepDir+' CONFIRMED',
+          detail:sweepEvent.side==='BSL'
+            ?'Buy-side liquidity was swept, then a later completed candle closed below the sweep candle low. Downside follow-through is possible; wait for a retest and entry trigger.'
+            :'Sell-side liquidity was swept, then a later completed candle closed above the sweep candle high. Upside follow-through is possible; wait for a retest and entry trigger.',
+          source:sweepEvent.side+' SWEEP'
+        }:{
+          time:sweepEvent.time,dir:sweepDir,confirmed:false,
+          title:sweepEvent.side+' SWEEP · REACTION WATCH',
+          detail:sweepEvent.side==='BSL'
+            ?'Buy-side liquidity was swept, but no later completed candle has closed below the sweep candle low. Bearish direction is not confirmed.'
+            :'Sell-side liquidity was swept, but no later completed candle has closed above the sweep candle high. Bullish direction is not confirmed.',
+          source:sweepEvent.side+' SWEEP'
+        });
+      }
+      confirmationCandidates.sort((a,b)=>(b.time||0)-(a.time||0));
+      const latestConfirmation=confirmationCandidates[0]||null;
+      const directionalConfirmation=latestConfirmation?{
+        ...latestConfirmation,
+        status:latestConfirmation.confirmed?'CONFIRMED':'WATCH'
+      }:{
+        status:'WAITING',dir:'NEUTRAL',confirmed:false,
+        title:'NO FRESH DIRECTIONAL CONFIRMATION',
+        detail:'Waiting for a confirmed BOS, CHoCH or a liquidity sweep followed by completed-candle follow-through.'
+      };
       return {dir,label,score,ema20,ema50,rsi,macd,structure,paEvent,breakLvl,pHigh:lastHigh.price,pLow:lastLow.price,
         prevHigh:prevHigh.price,prevLow:prevLow.price,sweepNote,liquiditySide,liquidityLevel,zone,eq,swingHigh,swingLow,
-        lastClose:last.c,bullConfs,bearConfs,events,candleTime:last.t,closedCandles:candles.length,trend};
+        lastClose:last.c,bullConfs,bearConfs,events,directionalConfirmation,candleTime:last.t,closedCandles:candles.length,trend};
     }
 
     async function fetchBinanceCandles(sym, interval) {
@@ -3311,6 +3349,14 @@
             </div>
           </div>
           <p class="mt-2.5 text-xs text-gray-300 leading-relaxed">${overall.summary}</p>
+          <div class="mt-3 rounded-xl border ${entry['5m']?.directionalConfirmation?.status==='CONFIRMED'?(entry['5m'].directionalConfirmation.dir==='BULLISH'?'border-emerald-400/35 bg-emerald-400/[.07]':'border-rose-400/35 bg-rose-400/[.07]'):entry['5m']?.directionalConfirmation?.status==='WATCH'?'border-amber-400/30 bg-amber-400/[.055]':'border-white/10 bg-white/[.025]'} p-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-[10px] font-black tracking-[.13em] text-gray-300">DIRECTIONAL CONFIRMATION · 5M</span>
+              <span class="rounded-md border px-2 py-1 text-[9px] font-black ${entry['5m']?.directionalConfirmation?.status==='CONFIRMED'?(entry['5m'].directionalConfirmation.dir==='BULLISH'?'border-emerald-400/30 text-emerald-300':'border-rose-400/30 text-rose-300'):entry['5m']?.directionalConfirmation?.status==='WATCH'?'border-amber-400/30 text-amber-300':'border-white/10 text-gray-400'}">${entry['5m']?.directionalConfirmation?.title||'WAITING FOR VERIFIED 5M DATA'}</span>
+            </div>
+            <p class="mt-2 text-[11px] leading-relaxed text-gray-300">${entry['5m']?.directionalConfirmation?.detail||'A directional call appears only after verified completed candles confirm the move. No signal is issued from an unconfirmed sweep.'}</p>
+            <div class="mt-2 text-[9px] font-semibold tracking-wide text-gray-500">POSSIBLE DIRECTION · NOT A GUARANTEED FORECAST</div>
+          </div>
         `;
       }
 
@@ -3399,6 +3445,7 @@
                 <span>1H: ${shortBadge('1h')}</span>
                 <span>5m: ${shortBadge('5m')}</span>
               </div>
+              <div class="mt-2 border-t border-white/[.07] pt-2 text-[9px] font-bold ${e['5m']?.directionalConfirmation?.status==='CONFIRMED'?(e['5m'].directionalConfirmation.dir==='BULLISH'?'text-emerald-300':'text-rose-300'):e['5m']?.directionalConfirmation?.status==='WATCH'?'text-amber-300':'text-gray-500'}">${e['5m']?.directionalConfirmation?.title||'WAITING FOR CONFIRMATION'}</div>
             </button>
           `;
         }).join('');
