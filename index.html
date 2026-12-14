@@ -1870,25 +1870,25 @@
       const next = US_EQUITY_HOLIDAYS.find(item => item.date >= p.iso);
       const nextLabel = next ? next.name+' · '+next.date+(next.status === 'EARLY CLOSE' ? ' · Early close' : '') : 'Official calendar update pending';
       const todayUtc = new Date().toISOString().slice(0,10);
-      const nextExnessDate = EXNESS_HOLIDAY_CHANGES.map(item => item.date).filter(date => date >= todayUtc).sort()[0] || null;
-      const exnessRowsForNext = nextExnessDate ? EXNESS_HOLIDAY_CHANGES.filter(item => item.date === nextExnessDate) : [];
+      const futureExnessChanges = EXNESS_HOLIDAY_CHANGES.filter(item => item.date >= todayUtc);
       const marketGroups = [
-        {label:'METALS · GOLD / XAUUSD',match:/(?:XAUUSD?|\bGOLD\b|\bMETALS?\b)/i},
-        {label:'Oil · USOIL',match:/\bUSOIL\b/i},
-        {label:'Nasdaq / Dow CFDs · USTECH / US30',match:/US30|USTECH/i},
-        {label:'US shares CFDs',match:/US Stocks/i}
+        {label:'METALS · GOLD / XAUUSD',match:/(?:XAUUSD?|\\bGOLD\\b|\\bMETALS?\\b)/i},
+        {label:'OIL · USOIL',match:/USOIL/i},
+        {label:'US INDICES · USTEC / US30',match:/US30|USTEC|USTECH/i},
+        {label:'US SHARES CFDs',match:/US Stocks/i}
       ];
       const exnessMarketRows = marketGroups.map(group => {
-        const rows = exnessRowsForNext.filter(item => group.match.test(item.instrument || ''));
-        if (!rows.length) return '<div class="holiday-market-row"><span class="text-gray-200">'+group.label+'</span><span class="holiday-market-status holiday-status-pending">AWAITING OFFICIAL SCHEDULE</span></div>';
-        return rows.map(item => {
+        const rows = futureExnessChanges.filter(item => group.match.test(item.instrument || ''));
+        if (!rows.length) return '<div class="holiday-market-row"><span class="text-gray-200">'+group.label+'</span><span class="holiday-market-status holiday-status-pending">NO UPCOMING CHANGE PUBLISHED</span></div>';
+        const nextDate = rows.map(item => item.date).sort()[0];
+        return rows.filter(item => item.date === nextDate).map(item => {
           const time = escapeHolidayText(item.timeUtc || 'Time pending');
           const pkt = formatExnessUtcTimePkt(item.date,item.timeUtc);
           const actionLabel = item.action === 'CLOSE' ? 'CLOSE' : 'REOPEN';
           return '<div class="holiday-market-row"><span class="text-gray-200">'+group.label+' · '+actionLabel+'</span><span class="holiday-market-status '+(item.action==='CLOSE'?'holiday-status-early':'holiday-status-pending')+'">'+time+' UTC'+(pkt?' · '+pkt:'')+'</span></div>';
         }).join('');
       }).join('');
-      const holidayBreakdown = next ? '<div class="holiday-breakdown mt-3"><div class="market-status-kicker mb-1">MARKET-BY-MARKET · LIVE OFFICIAL FEED</div><div class="mt-1 mb-2 text-[9px] text-gray-500">'+(nextExnessDate ? 'Next Exness instrument change: '+nextExnessDate+' UTC' : 'No upcoming instrument-specific changes published in the current Exness notice')+'</div><div class="holiday-market-row"><span class="text-gray-200">NYSE / Nasdaq cash equities</span><span class="holiday-market-status '+(next.status==='EARLY CLOSE'?'holiday-status-early':'holiday-status-closed')+'">'+(next.status==='EARLY CLOSE'?'EARLY CLOSE · '+(next.closeEt || '1:00 PM ET')+' · '+formatPkt(zonedWallToUtc(Number(next.date.slice(0,4)),Number(next.date.slice(5,7)),Number(next.date.slice(8,10)),13,0,'America/New_York')):'CLOSED ALL DAY')+'</span></div>'+exnessMarketRows+'<div class="mt-2 text-[9px] leading-relaxed text-gray-500">Exness timings are read from its official holiday notice and shown in source UTC plus converted PKT. Missing instrument rows remain awaiting confirmation; no estimated close times are used.</div><div class="mt-2 flex flex-wrap gap-3 text-[9px]"><a class="text-sky-300 underline" href="https://get.exness.help/hc/en-us/articles/17923046759836-Holiday-trading-hours" target="_blank" rel="noopener">Exness official schedule</a><a class="text-sky-300 underline" href="https://www.nasdaq.com/market-activity/stock-market-holiday-schedule" target="_blank" rel="noopener">Nasdaq official calendar</a></div></div>' : '';
+      const holidayBreakdown = next ? '<div class="holiday-breakdown mt-3"><div class="market-status-kicker mb-1">MARKET-BY-MARKET · LIVE OFFICIAL FEED</div><div class="mt-1 mb-2 text-[9px] text-gray-500">'+('Each instrument displays its own next published Exness schedule change')+'</div><div class="holiday-market-row"><span class="text-gray-200">NYSE / Nasdaq cash equities</span><span class="holiday-market-status '+(next.status==='EARLY CLOSE'?'holiday-status-early':'holiday-status-closed')+'">'+(next.status==='EARLY CLOSE'?'EARLY CLOSE · '+(next.closeEt || '1:00 PM ET')+' · '+formatPkt(zonedWallToUtc(Number(next.date.slice(0,4)),Number(next.date.slice(5,7)),Number(next.date.slice(8,10)),13,0,'America/New_York')):'CLOSED ALL DAY')+'</span></div>'+exnessMarketRows+'<div class="mt-2 text-[9px] leading-relaxed text-gray-500">Exness timings are read from its official holiday notice and shown in source UTC plus converted PKT. Missing instrument rows remain awaiting confirmation; no estimated close times are used.</div><div class="mt-2 flex flex-wrap gap-3 text-[9px]"><a class="text-sky-300 underline" href="https://get.exness.help/hc/en-us/articles/17923046759836-Holiday-trading-hours" target="_blank" rel="noopener">Exness official schedule</a><a class="text-sky-300 underline" href="https://www.nasdaq.com/market-activity/stock-market-holiday-schedule" target="_blank" rel="noopener">Nasdaq official calendar</a></div></div>' : '';
       const card = document.getElementById('holiday-alert-card');
       const pktParts = getZonedParts(now,'Asia/Karachi');
       const holidayCandidates = [
