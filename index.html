@@ -1263,6 +1263,8 @@
               ]);
               if (!ticker || !ticker.ok) throw new Error('Binance live ticker unavailable');
               const q = await ticker.json();
+              const tickerAge = Number.isFinite(Number(q.closeTime)) ? Date.now()-Number(q.closeTime) : Infinity;
+              if (q.symbol !== sym || tickerAge < -60000 || tickerAge > 60000) throw new Error('Binance ticker symbol/timestamp invalid or stale');
               const price = Number(q.lastPrice), open = Number(q.openPrice);
               const high = Number(q.highPrice), low = Number(q.lowPrice);
               const change = Number(q.priceChange), pct = Number(q.priceChangePercent);
@@ -1286,9 +1288,8 @@
             if (!quoteResponse || !quoteResponse.ok) throw new Error('BiQuote live quote unavailable');
             if (!dayResponse || !dayResponse.ok) throw new Error('BiQuote daily candle unavailable');
             const q = await quoteResponse.json();
-            const age = Number.isFinite(Number(q.quoteAgeSeconds)) ? Number(q.quoteAgeSeconds) :
-              (q.timestamp ? Math.max(0,(Date.now()-Date.parse(q.timestamp))/1000) : null);
-            if (q.marketState !== 'open' || q.stale === true || age == null || age > 300) {
+            const age = getQuoteAgeSeconds(q);
+            if (q.symbol !== sym || q.marketState !== 'open' || q.stale === true || age == null || age > 300) {
               info.price = info.chg = info.pct = info.low = info.high = null;
               info.moveFeed = q.marketState === 'closed' ? 'BiQuote · Market closed' : 'BiQuote · Stale/unverified quote';
               info.quoteUpdatedAt = null;
@@ -3092,14 +3093,24 @@
       } catch (e) { return null; }
     }
 
+    function getQuoteAgeSeconds(q) {
+      if (q && q.quoteAgeSeconds !== null && q.quoteAgeSeconds !== undefined && q.quoteAgeSeconds !== '') {
+        const value = Number(q.quoteAgeSeconds);
+        if (Number.isFinite(value) && value >= 0) return value;
+      }
+      const stamp = q?.timestamp ? Date.parse(q.timestamp) : NaN;
+      if (!Number.isFinite(stamp)) return null;
+      const delta = (Date.now() - stamp) / 1000;
+      return delta >= -60 ? Math.max(0, delta) : null;
+    }
+
     async function fetchBiQuoteFeedHealth(sym) {
       const url = 'https://biquote.io/api/' + encodeURIComponent(sym);
       const r = await fetchWithTimeout(url, 5000);
       if (!r || !r.ok) return { state:'UNAVAILABLE', age:null, source:'BiQuote quote check unavailable' };
       try {
         const q = await r.json();
-        const age = Number.isFinite(Number(q.quoteAgeSeconds)) ? Number(q.quoteAgeSeconds) :
-          (q.timestamp ? Math.max(0,(Date.now()-Date.parse(q.timestamp))/1000) : null);
+        const age = getQuoteAgeSeconds(q);
         if (q.marketState === 'closed') return { state:'CLOSED', age, source:q.source || 'BiQuote MT5 reference' };
         if (q.stale === true || age == null || age > 300 || q.marketState !== 'open')
           return { state:'STALE', age, source:q.source || 'BiQuote MT5 reference' };
