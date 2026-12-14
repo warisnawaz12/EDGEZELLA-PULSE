@@ -3225,9 +3225,22 @@
 
     async function fetchCandlesForSymbol(sym, tf) {
       if (sym === 'BTCUSDT' || sym === 'ETHUSDT') {
+        // Binance Spot is primary. If it is blocked/unreachable from the visitor's
+        // network, use Yahoo Finance's USD pair as a clearly labelled reference fallback.
         const crypto = await fetchBinanceCandles(sym, tf);
-        if (crypto) crypto.feedSource = 'Binance Spot · not Exness CFD';
-        return crypto;
+        if (crypto && crypto.length >= 35) {
+          crypto.feedSource = 'Binance Spot · not Exness CFD';
+          crypto.feedSymbol = sym;
+          return crypto;
+        }
+        const yahooSymbol = sym === 'BTCUSDT' ? 'BTC-USD' : 'ETH-USD';
+        const backup = await fetchYahooCandles(yahooSymbol, tf);
+        if (backup && backup.length >= 35) {
+          backup.feedSource = 'Yahoo Finance USD reference · fallback, not Binance/Exness';
+          backup.feedSymbol = yahooSymbol;
+          return backup;
+        }
+        return null;
       }
       return fetchBiQuoteCandles(sym, tf);
     }
