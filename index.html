@@ -1737,7 +1737,7 @@
           // Regular cash session has ended; find the next valid cash-market opening.
         }
       }
-      const isWeekend=!isWeekday;
+      const isWeekend=!isWeekday||(day===5&&mins>=(isEarly?earlyClose:regularClose));
       for(let add=1;add<=30;add++){
         const d=new Date(Date.UTC(+p.year,+p.month-1,+p.day+add)),wd=d.getUTCDay();
         if(wd===0||wd===6)continue;
