@@ -1835,7 +1835,7 @@
         const target = Date.parse(el.dataset.holidayCountdown);
         const diff = target - Date.now();
         if (!Number.isFinite(diff)) { el.textContent = 'Time unavailable'; return; }
-        if (diff <= 0) { el.textContent = 'HOLIDAY STARTED · UPDATING NEXT DATE'; renderHolidayAlerts(); return; }
+        if (diff <= 0) { el.textContent = 'HOLIDAY STARTED · NEXT DATE SYNCING'; return; }
         const total = Math.floor(diff / 1000);
         const days = Math.floor(total / 86400);
         const hours = Math.floor((total % 86400) / 3600);
@@ -1890,7 +1890,7 @@
       const card = document.getElementById('holiday-alert-card');
       const pktParts = getZonedParts(now,'Asia/Karachi');
       const holidayCandidates = [
-        ...US_EQUITY_HOLIDAYS.filter(item => item.date >= pktParts.iso).map(item => ({date:item.date,name:item.name,exchange:item,exness:[]})),
+        ...US_EQUITY_HOLIDAYS.filter(item => item.date > pktParts.iso).map(item => ({date:item.date,name:item.name,exchange:item,exness:[]})),
         ...[...new Set(EXNESS_HOLIDAY_CHANGES.map(item => item.date).filter(date => date >= pktParts.iso))].map(date => ({date,name:'Exness Instrument Holiday Schedule',exchange:null,exness:EXNESS_HOLIDAY_CHANGES.filter(item => item.date === date)}))
       ].sort((a,b)=>a.date.localeCompare(b.date));
       const nextHoliday = holidayCandidates[0] || null;
