@@ -2887,8 +2887,8 @@
           if (candles[j].l < candles[i].l) isLow=false;
         }
         // Resolve equal-price plateaus deterministically: keep the first candle in a plateau.
-        if (isHigh && candles.slice(i+1,i+right+1).some(x=>x.h===candles[i].h)) isHigh=false;
-        if (isLow && candles.slice(i+1,i+right+1).some(x=>x.l===candles[i].l)) isLow=false;
+        if (isHigh && candles.slice(Math.max(0,i-left),i).some(x=>x.h===candles[i].h)) isHigh=false;
+        if (isLow && candles.slice(Math.max(0,i-left),i).some(x=>x.l===candles[i].l)) isLow=false;
         if (isHigh) highs.push({price:candles[i].h,time:candles[i].t,index:i});
         if (isLow) lows.push({price:candles[i].l,time:candles[i].t,index:i});
       }
