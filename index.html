@@ -3032,68 +3032,60 @@
       } catch (e) { return null; }
     }
 
-    // External OHLC reference feed. Provider documentation states that bars are
-    // built from MT5 history, live tick aggregation and Yahoo bootstrap data.
-    // This is NOT an Exness-specific feed; source is disclosed in the UI.
+    // BiQuote OHLC is an external MT5-aggregated reference feed, not Exness.
+    // Keep only completed bars; the API documents the current open bar separately.
     async function fetchBiQuoteCandles(sym, tf) {
-      const apiSymbols = { XAUUSD:['XAUUSD'], USTEC:['NAS100','USTEC'], US30:['US30'], USOIL:['USOIL'], EURUSD:['EURUSD'] };
-      const candidates = apiSymbols[sym] || [];
+      const apiSymbols = { XAUUSD:'XAUUSD', USTEC:'USTEC', US30:'US30', USOIL:'USOIL', EURUSD:'EURUSD' };
+      const apiSymbol = apiSymbols[sym];
+      if (!apiSymbol) return null;
       const limits = { '1d':180, '1h':168, '5m':288 };
-      for (const apiSymbol of candidates) {
-        const url = 'https://biquote.io/api/' + encodeURIComponent(apiSymbol) +
-          '/ohlc?interval=' + encodeURIComponent(tf) + '&limit=' + limits[tf];
-        const r = await fetchWithTimeout(url, 6500);
-        if (!r || !r.ok) continue;
-        try {
-          const payload = await r.json();
-          if (!Array.isArray(payload?.bars)) continue;
-          const bars = payload.bars
-            .filter(b => b && b.isOpen === false)
-            .map(b => ({
-              t: Date.parse(b.openTime),
-              o: Number(b.open), h: Number(b.high), l: Number(b.low), c: Number(b.close)
-            }))
-            .filter(b => Number.isFinite(b.t) && Number.isFinite(b.o) &&
-              Number.isFinite(b.h) && Number.isFinite(b.l) && Number.isFinite(b.c));
-          if (bars.length < 35) continue;
-          bars.feedSource = 'BiQuote aggregated OHLC reference · not Exness';
-          bars.feedSymbol = payload.symbol || apiSymbol;
-          return bars;
-        } catch (e) { /* Try the next documented symbol alias. */ }
-      }
-      return null;
+      const url = 'https://biquote.io/api/' + encodeURIComponent(apiSymbol) +
+        '/ohlc?interval=' + encodeURIComponent(tf) + '&limit=' + limits[tf];
+      const r = await fetchWithTimeout(url, 6500);
+      if (!r || !r.ok) return null;
+      try {
+        const payload = await r.json();
+        if (!Array.isArray(payload?.bars) || payload.symbol !== apiSymbol) return null;
+        const bars = payload.bars
+          .filter(b => b && b.isOpen === false)
+          .map(b => ({
+            t: Date.parse(b.openTime),
+            o: Number(b.open), h: Number(b.high), l: Number(b.low), c: Number(b.close)
+          }))
+          .filter(b => Number.isFinite(b.t) && Number.isFinite(b.o) &&
+            Number.isFinite(b.h) && Number.isFinite(b.l) && Number.isFinite(b.c) &&
+            b.o > 0 && b.c > 0 && b.h >= Math.max(b.o,b.c,b.l) &&
+            b.l <= Math.min(b.o,b.c,b.h))
+          .sort((a,b)=>a.t-b.t);
+        if (bars.length < 35) return null;
+        bars.feedSource = 'BiQuote MT5 aggregated reference · not Exness';
+        bars.feedSymbol = payload.symbol;
+        return bars;
+      } catch (e) { return null; }
+    }
+
+    async function fetchBiQuoteFeedHealth(sym) {
+      const url = 'https://biquote.io/api/' + encodeURIComponent(sym);
+      const r = await fetchWithTimeout(url, 5000);
+      if (!r || !r.ok) return { state:'UNAVAILABLE', age:null, source:'BiQuote quote check unavailable' };
+      try {
+        const q = await r.json();
+        const age = Number.isFinite(Number(q.quoteAgeSeconds)) ? Number(q.quoteAgeSeconds) :
+          (q.timestamp ? Math.max(0,(Date.now()-Date.parse(q.timestamp))/1000) : null);
+        if (q.marketState === 'closed') return { state:'CLOSED', age, source:q.source || 'BiQuote MT5 reference' };
+        if (q.stale === true || age == null || age > 300 || q.marketState !== 'open')
+          return { state:'STALE', age, source:q.source || 'BiQuote MT5 reference' };
+        return { state:'LIVE', age, source:q.source || 'BiQuote MT5 reference' };
+      } catch (e) { return { state:'UNAVAILABLE', age:null, source:'BiQuote quote response invalid' }; }
     }
 
     async function fetchCandlesForSymbol(sym, tf) {
-      const info = SYMBOLS[sym];
-      if (!info) return null;
       if (sym === 'BTCUSDT' || sym === 'ETHUSDT') {
         const crypto = await fetchBinanceCandles(sym, tf);
-        if (crypto) crypto.feedSource = 'Binance Spot · exchange reference, not Exness CFD';
+        if (crypto) crypto.feedSource = 'Binance Spot · not Exness CFD';
         return crypto;
       }
-      const aggregated = await fetchBiQuoteCandles(sym, tf);
-      if (aggregated) return aggregated;
-      // Gold is never silently replaced with a futures contract or tokenized proxy.
-      if (sym === 'XAUUSD') return null;
-      if (info.yahooSym) {
-        const yahoo = await fetchYahooCandles(info.yahooSym, tf);
-        if (yahoo) yahoo.feedSource = 'Yahoo ' + info.yahooSym + ' reference · not broker CFD';
-        return yahoo;
-      }
-      if (sym === 'EURUSD') {
-        const y = await fetchYahooCandles('EURUSD=X', tf);
-        if (y) { y.feedSource = 'Yahoo EURUSD=X reference · not broker CFD'; return y; }
-        if (tf === '1d') {
-          const eurHist = await fetchFrankfurterEurUsd();
-          if (eurHist && eurHist.length >= 25) {
-            const history = eurHist.slice().reverse().map(d => ({ t: new Date(d.iso).getTime(), o: d.open, h: d.high, l: d.low, c: d.close }));
-            history.feedSource = 'Frankfurter daily FX reference · not broker CFD';
-            return history;
-          }
-        }
-      }
-      return null;
+      return fetchBiQuoteCandles(sym, tf);
     }
 
     function mountTVTechnicalGauges() {
@@ -3145,20 +3137,31 @@
       const syms=Object.keys(SYMBOLS);
       await Promise.all(syms.map(async sym=>{
         try {
-          const [c1d,c1h,c5m]=await Promise.all([
-            fetchCandlesForSymbol(sym,'1d'),fetchCandlesForSymbol(sym,'1h'),fetchCandlesForSymbol(sym,'5m')
+          const [c1d,c1h,c5m,health]=await Promise.all([
+            fetchCandlesForSymbol(sym,'1d'),fetchCandlesForSymbol(sym,'1h'),fetchCandlesForSymbol(sym,'5m'),
+            (sym==='BTCUSDT'||sym==='ETHUSDT')?Promise.resolve(null):fetchBiQuoteFeedHealth(sym)
           ]);
           const d1=analyzeCandles(c1d,'1d'),h1=analyzeCandles(c1h,'1h'),m5=analyzeCandles(c5m,'5m');
           const verified=[d1,h1,m5].filter(Boolean).length;
-          const feedSource=c1d?.feedSource||c1h?.feedSource||c5m?.feedSource||
-            (sym==='XAUUSD'?'Spot Gold OHLC source unavailable':sym==='USTEC'?'Yahoo NQ=F futures reference · not broker CFD':
-             sym==='US30'?'Yahoo YM=F futures reference · not broker CFD':sym==='USOIL'?'Yahoo CL=F futures reference · not broker CFD':
-             'Yahoo FX reference · not broker CFD');
+          let feedStatus=verified===3?'VERIFIED':verified>0?'PARTIAL':'UNAVAILABLE';
+          let healthAge=null,feedSource=c1d?.feedSource||c1h?.feedSource||c5m?.feedSource||'No verified feed';
+          if(sym==='BTCUSDT'||sym==='ETHUSDT'){
+            const lastClosed=m5?.candleTime;
+            healthAge=lastClosed?Math.max(0,Date.now()-(lastClosed+300000)):null;
+            if(!m5||healthAge==null||healthAge>12*60*1000)feedStatus='STALE';
+          }else{
+            healthAge=health?.age??null;
+            if(health?.state==='CLOSED')feedStatus='CLOSED';
+            else if(health?.state!=='LIVE')feedStatus=health?.state||'UNAVAILABLE';
+            if(health?.source)feedSource+=' · quote: '+health.source;
+          }
+          const feedReady=feedStatus==='VERIFIED';
           BIAS_CACHE[sym]={
-            '1d':d1,'1h':h1,'5m':m5,
+            '1d':feedReady?d1:null,'1h':feedReady?h1:null,'5m':feedReady?m5:null,
             updatedAt:new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'}),
-            feedStatus:verified===3?'VERIFIED':verified>0?'PARTIAL':'UNAVAILABLE',
+            feedStatus,
             rawCandleCounts:{'1d':c1d?.length||0,'1h':c1h?.length||0,'5m':c5m?.length||0},
+            quoteAgeSeconds:healthAge==null?null:Math.round(healthAge/1000),
             source:feedSource,
             feedSymbol:c1d?.feedSymbol||c1h?.feedSymbol||c5m?.feedSymbol||sym
           };
@@ -3167,13 +3170,22 @@
         }
       }));
       const verified=syms.filter(s=>BIAS_CACHE[s]?.feedStatus==='VERIFIED').length;
+      const closed=syms.filter(s=>BIAS_CACHE[s]?.feedStatus==='CLOSED').length;
+      const stale=syms.filter(s=>BIAS_CACHE[s]?.feedStatus==='STALE').length;
       const partial=syms.filter(s=>BIAS_CACHE[s]?.feedStatus==='PARTIAL').length;
-      if(statusEl)statusEl.textContent=verified+'/'+syms.length+' complete reference feeds · '+partial+' partial · not broker-matched · unavailable feeds have no signal · refreshed '+new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+      if(statusEl)statusEl.textContent=verified+'/'+syms.length+' live-verified · '+closed+' closed · '+stale+' stale · '+partial+' partial · not Exness-matched · refreshed '+new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
       renderBiasSection(false);
       if(manual)openToast('Market structure scan refreshed. Only verified completed candles are analyzed.');
     }
 
     function computeOverallBias(entry) {
+      if(entry?.feedStatus!=='VERIFIED'){
+        const status=entry?.feedStatus||'UNAVAILABLE';
+        const label=status==='CLOSED'?'MARKET CLOSED · LAST DATA ONLY':
+          status==='STALE'?'STALE FEED · NO LIVE BIAS':
+          status==='PARTIAL'?'PARTIAL DATA · NO FINAL BIAS':'WAITING FOR VERIFIED DATA';
+        return {dir:'NO_DATA',label,pct:0,confs:status,summary:'Live quote freshness and all three completed-candle timeframes must pass verification. No directional signal is issued from stale, closed or incomplete data.'};
+      }
       const d1=entry?.['1d'],h1=entry?.['1h'],m5=entry?.['5m'];
       if(!d1&&!h1&&!m5)return {dir:'NO_DATA',label:'WAITING FOR VERIFIED DATA',pct:0,confs:'--',summary:'No verified completed-candle feed is available. No previous signal is being carried forward.'};
       const parts=[{d:d1,w:.45},{d:h1,w:.35},{d:m5,w:.20}].filter(x=>x.d);
@@ -3217,7 +3229,7 @@
               </div>
             </div>
             <div class="text-right text-[11px] text-gray-400">
-              <div>Chart: <strong class="text-white">${info.tvSymbol}</strong></div><div>Analysis source: <strong class="text-white">${entry.source || 'No verified feed'}</strong></div><div>Feed status: <strong class="text-white">${entry.feedStatus==='VERIFIED'?'3/3 TIMEFRAMES READY':entry.feedStatus==='PARTIAL'?'PARTIAL DATA':'UNAVAILABLE'}</strong></div><div class="text-[10px] text-amber-300">External reference feed · not matched to Exness quotes</div>
+              <div>Chart: <strong class="text-white">${info.tvSymbol}</strong></div><div>Analysis source: <strong class="text-white">${entry.source || 'No verified feed'}</strong></div><div>Feed status: <strong class="text-white">${entry.feedStatus||'UNAVAILABLE'}</strong></div><div>Latest quote age: <strong class="text-white">${entry.quoteAgeSeconds!=null?entry.quoteAgeSeconds+'s':'--'}</strong></div><div class="text-[10px] text-amber-300">External reference feed · not matched to Exness quotes</div>
               <div>Analyzed: <span class="font-mono-num text-gray-300">${entry.updatedAt || '--:--'}</span></div>
             </div>
           </div>
