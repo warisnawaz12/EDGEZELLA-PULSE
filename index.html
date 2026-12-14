@@ -3327,12 +3327,29 @@
       return 'bg-amber-500/15 text-amber-300 border-amber-500/30';
     }
 
+    function getBiasAlignedTradePlan(overall, entry) {
+      const bias=overall?.dir||'NO_DATA', raw=entry?.['5m']?.directionalConfirmation;
+      if(bias!=='BULLISH'&&bias!=='BEARISH') return {status:'WAIT',dir:'NEUTRAL',title:bias==='NO_DATA'?'WAITING FOR VERIFIED DATA':'NEUTRAL BIAS · WAIT',detail:'No clear multi-timeframe direction. Wait for 1D / 1H / 5M alignment.'};
+      const sweep=bias==='BULLISH'?'SSL':'BSL';
+      if(raw&&raw.dir===bias&&raw.confirmed){const isSweep=String(raw.source||'').includes('SWEEP');return {status:'CONFIRMED',dir:bias,title:(bias==='BULLISH'?'BUY':'SELL')+' SETUP CONFIRMED · WAIT FOR RETEST',detail:isSweep?(bias==='BULLISH'?'SSL swept and a completed 5M candle closed above the sweep high. Consider BUY only if the pullback holds above the confirmation level.':'BSL swept and a completed 5M candle closed below the sweep low. Consider SELL only if the pullback rejects below the confirmation level.'):(bias==='BULLISH'?'Bullish BOS/CHoCH confirmed. Wait for a retest that holds the broken level before considering BUY.':'Bearish BOS/CHoCH confirmed. Wait for a retest that rejects the broken level before considering SELL.')};}
+      if(raw&&raw.dir===bias&&!raw.confirmed) return {status:'WATCH',dir:bias,title:sweep+' HUNTED · WAIT FOR '+(bias==='BULLISH'?'BUY':'SELL')+' CONFIRMATION',detail:bias==='BULLISH'?'Bullish bias is active. BUY confirmation only after a completed 5M candle closes above the SSL sweep candle high.':'Bearish bias is active. SELL confirmation only after a completed 5M candle closes below the BSL sweep candle low.'};
+      if(raw&&raw.dir!=='NEUTRAL'&&raw.dir!==bias) return {status:'WAIT',dir:bias,title:bias+' BIAS · COUNTER-SIGNAL IGNORED',detail:'Latest 5M signal conflicts with higher-timeframe bias. Ignore the opposite-side signal and wait for '+(bias==='BULLISH'?'SSL / bullish structure confirmation.':'BSL / bearish structure confirmation.')};
+      return {status:'WAIT',dir:bias,title:bias+' BIAS · WAIT FOR '+(bias==='BULLISH'?'BUY':'SELL')+' SETUP',detail:bias==='BULLISH'?'Only bullish setups are eligible. Wait for SSL + 5M bullish follow-through or bullish BOS/CHoCH, then a holding retest.':'Only bearish setups are eligible. Wait for BSL + 5M bearish follow-through or bearish BOS/CHoCH, then a rejecting retest.'};
+    }
+    function getBiasAlignedEventDirection(ev) {
+      if(ev?.dir==='BULLISH'||ev?.dir==='BEARISH') return ev.dir;
+      const title=String(ev?.title||'').toUpperCase();
+      if(title.includes('SSL')) return 'BULLISH';
+      if(title.includes('BSL')) return 'BEARISH';
+      return 'NEUTRAL';
+    }
     function renderBiasSection(remountTV = true) {
       if (remountTV) mountTVTechnicalGauges();
       const sym = state.activeSymbol;
       const info = SYMBOLS[sym];
       const entry = BIAS_CACHE[sym] || {};
       const overall = computeOverallBias(entry);
+      const tradePlan = getBiasAlignedTradePlan(overall, entry);
 
       const heroEl = document.getElementById('bias-hero-box');
       if (heroEl) {
@@ -3351,12 +3368,12 @@
             </div>
           </div>
           <p class="mt-2.5 text-xs text-gray-300 leading-relaxed">${overall.summary}</p>
-          <div class="mt-3 rounded-xl border ${entry['5m']?.directionalConfirmation?.status==='CONFIRMED'?(entry['5m'].directionalConfirmation.dir==='BULLISH'?'border-emerald-400/35 bg-emerald-400/[.07]':'border-rose-400/35 bg-rose-400/[.07]'):entry['5m']?.directionalConfirmation?.status==='WATCH'?'border-amber-400/30 bg-amber-400/[.055]':'border-white/10 bg-white/[.025]'} px-3 py-2.5">
+          <div class="mt-3 rounded-xl border ${tradePlan.status==='CONFIRMED'?(tradePlan.dir==='BULLISH'?'border-emerald-400/35 bg-emerald-400/[.07]':'border-rose-400/35 bg-rose-400/[.07]'):tradePlan.status==='WATCH'?'border-amber-400/30 bg-amber-400/[.055]':'border-white/10 bg-white/[.025]'} px-3 py-2.5">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <span class="text-[9px] font-black tracking-[.12em] text-gray-400">TRADE DIRECTION · 5M</span>
-              <span class="rounded-md border px-2 py-1 text-[9px] font-black ${entry['5m']?.directionalConfirmation?.status==='CONFIRMED'?(entry['5m'].directionalConfirmation.dir==='BULLISH'?'border-emerald-400/30 text-emerald-300':'border-rose-400/30 text-rose-300'):entry['5m']?.directionalConfirmation?.status==='WATCH'?'border-amber-400/30 text-amber-300':'border-white/10 text-gray-400'}">${entry['5m']?.directionalConfirmation?.title||'WAITING FOR VERIFIED DATA'}</span>
+              <span class="rounded-md border px-2 py-1 text-[9px] font-black ${tradePlan.status==='CONFIRMED'?(tradePlan.dir==='BULLISH'?'border-emerald-400/30 text-emerald-300':'border-rose-400/30 text-rose-300'):tradePlan.status==='WATCH'?'border-amber-400/30 text-amber-300':'border-white/10 text-gray-400'}">${tradePlan.title}</span>
             </div>
-            <p class="mt-1.5 text-[11px] leading-snug text-gray-300">${entry['5m']?.directionalConfirmation?.detail||'Confirmed sweep or structure break will show a simple BUY/SELL setup condition.'}</p>
+            <p class="mt-1.5 text-[11px] leading-snug text-gray-300">${tradePlan.detail}</p>
           </div>
         `;
       }
@@ -3369,8 +3386,9 @@
           const d=entry[tf];
           (d?.events||[]).forEach(ev=>eventRows.push({...ev,tf}));
         });
-        eventRows.sort((a,b)=>(b.time||0)-(a.time||0));
-        const unique=eventRows.filter((ev,i,arr)=>arr.findIndex(x=>x.type===ev.type&&x.title===ev.title&&x.level===ev.level)===i).slice(0,6);
+        const alignedEvents=eventRows.filter(ev=>(overall.dir==='BULLISH'||overall.dir==='BEARISH')&&getBiasAlignedEventDirection(ev)===overall.dir);
+        alignedEvents.sort((a,b)=>(b.time||0)-(a.time||0));
+        const unique=alignedEvents.filter((ev,i,arr)=>arr.findIndex(x=>x.type===ev.type&&x.title===ev.title&&x.level===ev.level)===i).slice(0,4);
         eventEl.innerHTML='<div class="flex items-center justify-between gap-2 mb-2.5"><div class="text-[10px] font-black tracking-[.14em] text-gray-300">LIVE MARKET STRUCTURE EVENTS</div><span class="text-[9px] text-gray-500">CONFIRMED CLOSED-CANDLE EVENTS</span></div>'+
           ((!entry['1d']&&!entry['1h']&&!entry['5m'])?'<div class="rounded-lg border border-dashed border-white/10 px-3 py-4 text-center text-[10px] text-amber-300">No verified completed-candle feed. Waiting for source data…</div>':unique.length?'<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">'+unique.map(ev=>{
             const cls=ev.dir==='BULLISH'?'event-bull':ev.dir==='BEARISH'?'event-bear':'event-neutral';
