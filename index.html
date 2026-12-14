@@ -1247,64 +1247,95 @@
       } catch (e) { return null; }
     }
 
+    let marketSnapshotFetchInProgress = false;
     async function fetchAllMarketsLive() {
+      if (marketSnapshotFetchInProgress) return;
+      marketSnapshotFetchInProgress = true;
       const statusEl = document.getElementById('move-sync-status');
-      if (statusEl) statusEl.textContent = '↻ Updating...';
+      if (statusEl) statusEl.textContent = '↻ Verifying live quotes…';
+      try {
+        await Promise.all(Object.entries(SYMBOLS).map(async ([sym, info]) => {
+          try {
+            if (sym === 'BTCUSDT' || sym === 'ETHUSDT') {
+              const [ticker, hist] = await Promise.all([
+                fetchWithTimeout('https://api.binance.com/api/v3/ticker/24hr?symbol=' + encodeURIComponent(sym), 5000),
+                fetchBinanceDailyHistory(sym)
+              ]);
+              if (!ticker || !ticker.ok) throw new Error('Binance live ticker unavailable');
+              const q = await ticker.json();
+              const price = Number(q.lastPrice), open = Number(q.openPrice);
+              const high = Number(q.highPrice), low = Number(q.lowPrice);
+              const change = Number(q.priceChange), pct = Number(q.priceChangePercent);
+              if (![price,open,high,low,change,pct].every(Number.isFinite) || price<=0 || open<=0 || high<low) throw new Error('Invalid Binance ticker response');
+              info.price = Number(price.toFixed(info.decimals));
+              info.chg = Number(change.toFixed(info.decimals));
+              info.pct = Number(pct.toFixed(2));
+              info.low = Number(low.toFixed(info.decimals));
+              info.high = Number(high.toFixed(info.decimals));
+              if (hist && hist.length) info.history = hist;
+              info.moveFeed = 'Binance Spot 24h ticker · not Exness CFD';
+              info.quoteUpdatedAt = Date.now();
+              return;
+            }
 
-      await Promise.all([
-        ...['BTCUSDT', 'ETHUSDT'].map(async sym => {
-          const hist = await fetchBinanceDailyHistory(sym);
-          if (hist && hist.length) {
-            SYMBOLS[sym].history = hist;
-            SYMBOLS[sym].moveFeed = 'Binance · ' + sym;
-            SYMBOLS[sym].price = hist[0].close;
-            SYMBOLS[sym].low = hist[0].low;
-            SYMBOLS[sym].high = hist[0].high;
-            SYMBOLS[sym].chg = hist[0].chg;
-            SYMBOLS[sym].pct = hist[0].pct;
+            const [quoteResponse, dayResponse, historyBars] = await Promise.all([
+              fetchWithTimeout('https://biquote.io/api/' + encodeURIComponent(sym), 5000),
+              fetchWithTimeout('https://biquote.io/api/' + encodeURIComponent(sym) + '/ohlc?interval=1d&limit=180', 6500),
+              fetchBiQuoteCandles(sym, '1d')
+            ]);
+            if (!quoteResponse || !quoteResponse.ok) throw new Error('BiQuote live quote unavailable');
+            if (!dayResponse || !dayResponse.ok) throw new Error('BiQuote daily candle unavailable');
+            const q = await quoteResponse.json();
+            const age = Number.isFinite(Number(q.quoteAgeSeconds)) ? Number(q.quoteAgeSeconds) :
+              (q.timestamp ? Math.max(0,(Date.now()-Date.parse(q.timestamp))/1000) : null);
+            if (q.marketState !== 'open' || q.stale === true || age == null || age > 300) {
+              info.price = info.chg = info.pct = info.low = info.high = null;
+              info.history = historyBars ? historyBars.map(b => {
+                const d = new Date(b.t), prev = null;
+                return {iso:d.toISOString().slice(0,10),dateStr:d.toLocaleDateString('en-US',{month:'short',day:'numeric'}),open:b.o,high:b.h,low:b.l,close:b.c,chg:0,pct:0};
+              }).reverse() : [];
+              info.moveFeed = q.marketState === 'closed' ? 'BiQuote · Market closed' : 'BiQuote · Stale/unverified quote';
+              throw new Error(info.moveFeed);
+            }
+            const price = Number(q.mid);
+            if (!Number.isFinite(price) || price<=0) throw new Error('BiQuote mid quote missing/invalid');
+            const payload = await dayResponse.json();
+            if (!Array.isArray(payload?.bars) || payload.symbol !== sym) throw new Error('BiQuote daily candles invalid');
+            const today = payload.bars.find(b => b && b.isOpen === true) || payload.bars[0];
+            const open = Number(today?.open), high = Number(today?.high), low = Number(today?.low);
+            if (![open,high,low].every(Number.isFinite) || open<=0 || high<low) throw new Error('Current daily OHLC bar unavailable');
+            info.price = Number(price.toFixed(info.decimals));
+            info.chg = Number((price-open).toFixed(info.decimals));
+            info.pct = Number((((price-open)/open)*100).toFixed(2));
+            info.low = Number(Math.min(low,price).toFixed(info.decimals));
+            info.high = Number(Math.max(high,price).toFixed(info.decimals));
+            if (historyBars && historyBars.length) {
+              info.history = historyBars.map((b,idx,arr) => {
+                const prev = idx>0 ? arr[idx-1].c : b.o;
+                const d = new Date(b.t);
+                return {iso:d.toISOString().slice(0,10),dateStr:d.toLocaleDateString('en-US',{month:'short',day:'numeric'}),open:b.o,high:b.h,low:b.l,close:b.c,chg:b.c-b.o,pct:b.o?((b.c-b.o)/b.o)*100:0};
+              }).reverse();
+            }
+            info.moveFeed = 'BiQuote MT5 reference · live mid · not Exness';
+            info.quoteUpdatedAt = Date.now();
+          } catch (err) {
+            info.price = info.chg = info.pct = info.low = info.high = null;
+            info.moveFeed = 'Feed unavailable · no verified live quote';
+            info.quoteUpdatedAt = null;
+            console.warn('[PULSE live quote]', sym, err?.message || err);
           }
-        }),
-        (async () => {
-          const eurData = await fetchYahooHistory('EURUSD=X');
-          if (eurData && eurData.price != null) {
-            const eur = SYMBOLS.EURUSD;
-            eur.moveFeed = 'Yahoo · EURUSD=X';
-            eur.history = eurData.history || [];
-            eur.price = Number(eurData.price.toFixed(eur.decimals));
-            eur.chg = Number(eurData.chg.toFixed(eur.decimals));
-            eur.pct = Number(eurData.pct.toFixed(2));
-            eur.low = Number(eurData.low.toFixed(eur.decimals));
-            eur.high = Number(eurData.high.toFixed(eur.decimals));
-          }
-        })(),
-        ...Object.entries(SYMBOLS).map(async ([sym, info]) => {
-          if (!info.yahooSym) return;
-          let data;
-          if (sym === 'XAUUSD') {
-            data = await fetchYahooHistory('XAUUSD=X');
-            info.moveFeed = data ? 'Yahoo · XAUUSD=X' : 'Yahoo · GC=F Gold Futures';
-            if (!data) data = await fetchYahooHistory(info.yahooSym);
-          } else {
-            data = await fetchYahooHistory(info.yahooSym);
-            info.moveFeed = `Yahoo · ${info.yahooSym}`;
-          }
-          if (data && data.price != null) {
-            info.price = Number(data.price.toFixed(info.decimals));
-            info.chg = Number(data.chg.toFixed(info.decimals));
-            info.pct = Number(data.pct.toFixed(2));
-            info.low = Number(data.low.toFixed(info.decimals));
-            info.high = Number(data.high.toFixed(info.decimals));
-            if (data.history && data.history.length) info.history = data.history;
-          }
-        })
-      ]);
-
-      const active = SYMBOLS[state.activeSymbol];
-      if (statusEl) statusEl.textContent = active && active.history && active.history.length ? `● Live · ${active.moveFeed || 'Market feed'}` : '● Feed unavailable';
-      renderSelectedSymbolMoveCard();
+        }));
+        const active = SYMBOLS[state.activeSymbol];
+        if (statusEl) statusEl.textContent = active && Number.isFinite(active.price)
+          ? '● Verified quote · ' + (active.moveFeed || 'Market feed')
+          : '● Live quote unavailable · no stale price shown';
+        renderSelectedSymbolMoveCard();
+      } finally {
+        marketSnapshotFetchInProgress = false;
+      }
     }
 
-    function renderSelectedSymbolMoveCard() {
+        function renderSelectedSymbolMoveCard() {
       renderSelectedMarketStatus();
       const sym = state.activeSymbol;
       const d = SYMBOLS[sym];
