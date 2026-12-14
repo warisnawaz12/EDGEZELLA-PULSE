@@ -3522,7 +3522,7 @@
                 <span>1H: ${shortBadge('1h')}</span>
                 <span>5m: ${shortBadge('5m')}</span>
               </div>
-              <div class="mt-2 border-t border-white/[.07] pt-2 text-[9px] font-bold ${pairPlan.status==='CONFIRMED'?(pairPlan.dir==='BULLISH'?'text-emerald-300':'text-rose-300'):pairPlan.status==='WATCH'?'text-amber-300':'text-gray-400'}">${pairPlan.title}</div>
+              <div class="mt-2 border-t border-white/[.07] pt-2 text-[9px] font-bold ${pairPlan.status==='ENTRY'?(pairPlan.dir==='BULLISH'?'text-emerald-300':'text-rose-300'):pairPlan.status==='CONFIRMED'?(pairPlan.dir==='BULLISH'?'text-emerald-300':'text-rose-300'):pairPlan.status==='WATCH'?'text-amber-300':'text-gray-400'}">${pairPlan.title}</div>
             </button>
           `;
         }).join('');
