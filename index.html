@@ -3357,8 +3357,15 @@
     function getTimeframeTradePlan(d, tf) {
       const raw=d?.directionalConfirmation;
       const bias=(raw?.confirmed&&['BULLISH','BEARISH'].includes(raw.dir))?raw.dir:d?.dir;
-      if(!d || (bias!=='BULLISH' && bias!=='BEARISH')) return '';
       const tfLabel=tf.toUpperCase();
+      if(!d || (bias!=='BULLISH' && bias!=='BEARISH')) {
+        const unavailable=!d;
+        const neutralTitle=unavailable?'WAITING FOR VERIFIED '+tfLabel+' DATA':'NEUTRAL · WAIT FOR CLEAR '+tfLabel+' SETUP';
+        const neutralDetail=unavailable
+          ?'Completed '+tfLabel+' candles are unavailable or stale. No BUY/SELL instruction will be issued until this timeframe feed is verified.'
+          :'No clear bullish or bearish direction is confirmed on '+tfLabel+'. Wait for a valid BSL/SSL sweep or BOS/CHoCH confirmation, then a completed retest candle. No entry yet.';
+        return '<div class="mt-3 rounded-xl border border-white/10 bg-white/[.025] px-3 py-3 transition-all duration-300 animate-[fadeIn_.25s_ease-out]"><div class="flex flex-wrap items-center justify-between gap-2"><span class="text-[9px] font-black tracking-[.14em] text-gray-400">'+tfLabel+' TIMEFRAME · TRADE PLAN</span><span class="rounded-md border border-amber-400/30 px-2 py-1 text-[9px] font-black text-amber-300">'+neutralTitle+'</span></div><p class="mt-2 text-[11px] leading-snug text-gray-200">'+neutralDetail+'</p></div>';
+      }
       const side=bias==='BULLISH'?'BUY':'SELL';
       const sweep=bias==='BULLISH'?'SSL':'BSL';
       let title=bias+' BIAS · WAIT FOR '+side+' SETUP';
