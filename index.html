@@ -3050,25 +3050,27 @@
       const confirmationCandidates=[];
       if(breakEvent)confirmationCandidates.push({
         time:breakEvent.time,dir:breakEvent.direction,confirmed:true,
-        title:paEvent.toUpperCase()+' · '+breakEvent.direction+' CONFIRMED',
-        detail:'A completed candle closed beyond a previously confirmed swing level. Directional follow-through is possible; wait for a retest and your own entry trigger.',
+        title:(breakEvent.direction==='BULLISH'?'BULLISH':'BEARISH')+' '+(paEvent.toUpperCase().includes('CHOCH')?'CHoCH':'BOS')+' · CONFIRMED',
+        detail:breakEvent.direction==='BULLISH'
+          ?'5M close broke above structure. Retest holds above the level? BUY setup may form.'
+          :'5M close broke below structure. Retest rejects the level? SELL setup may form.',
         source:paEvent
       });
       if(sweepEvent&&sweepEvent.side!=='BOTH'){
         const sweepDir=sweepEvent.side==='SSL'?'BULLISH':'BEARISH';
         confirmationCandidates.push(sweepEvent.directionConfirmed?{
           time:sweepEvent.confirmationTime||sweepEvent.time,dir:sweepDir,confirmed:true,
-          title:sweepEvent.side+' SWEEP · '+sweepDir+' CONFIRMED',
+          title:sweepEvent.side+' HUNTED · '+(sweepDir==='BULLISH'?'BUY':'SELL')+' SETUP',
           detail:sweepEvent.side==='BSL'
-            ?'Buy-side liquidity was swept, then a later completed candle closed below the sweep candle low. Downside follow-through is possible; wait for a retest and entry trigger.'
-            :'Sell-side liquidity was swept, then a later completed candle closed above the sweep candle high. Upside follow-through is possible; wait for a retest and entry trigger.',
+            ?'5M closed below sweep low. Retest/rejection? SELL setup may form.'
+            :'5M closed above sweep high. Retest/hold? BUY setup may form.',
           source:sweepEvent.side+' SWEEP'
         }:{
           time:sweepEvent.time,dir:sweepDir,confirmed:false,
-          title:sweepEvent.side+' SWEEP · REACTION WATCH',
+          title:sweepEvent.side+' HUNTED · WAIT FOR '+(sweepDir==='BULLISH'?'BUY':'SELL')+' CONFIRMATION',
           detail:sweepEvent.side==='BSL'
-            ?'Buy-side liquidity was swept, but no later completed candle has closed below the sweep candle low. Bearish direction is not confirmed.'
-            :'Sell-side liquidity was swept, but no later completed candle has closed above the sweep candle high. Bullish direction is not confirmed.',
+            ?'SELL only if a completed 5M candle closes below the sweep low.'
+            :'BUY only if a completed 5M candle closes above the sweep high.',
           source:sweepEvent.side+' SWEEP'
         });
       }
@@ -3079,8 +3081,8 @@
         status:latestConfirmation.confirmed?'CONFIRMED':'WATCH'
       }:{
         status:'WAITING',dir:'NEUTRAL',confirmed:false,
-        title:'NO FRESH DIRECTIONAL CONFIRMATION',
-        detail:'Waiting for a confirmed BOS, CHoCH or a liquidity sweep followed by completed-candle follow-through.'
+        title:'WAITING FOR A SETUP',
+        detail:'BSL/SSL sweep or BOS/CHoCH confirmation will appear here.'
       };
       return {dir,label,score,ema20,ema50,rsi,macd,structure,paEvent,breakLvl,pHigh:lastHigh.price,pLow:lastLow.price,
         prevHigh:prevHigh.price,prevLow:prevLow.price,sweepNote,liquiditySide,liquidityLevel,zone,eq,swingHigh,swingLow,
@@ -3349,13 +3351,12 @@
             </div>
           </div>
           <p class="mt-2.5 text-xs text-gray-300 leading-relaxed">${overall.summary}</p>
-          <div class="mt-3 rounded-xl border ${entry['5m']?.directionalConfirmation?.status==='CONFIRMED'?(entry['5m'].directionalConfirmation.dir==='BULLISH'?'border-emerald-400/35 bg-emerald-400/[.07]':'border-rose-400/35 bg-rose-400/[.07]'):entry['5m']?.directionalConfirmation?.status==='WATCH'?'border-amber-400/30 bg-amber-400/[.055]':'border-white/10 bg-white/[.025]'} p-3">
+          <div class="mt-3 rounded-xl border ${entry['5m']?.directionalConfirmation?.status==='CONFIRMED'?(entry['5m'].directionalConfirmation.dir==='BULLISH'?'border-emerald-400/35 bg-emerald-400/[.07]':'border-rose-400/35 bg-rose-400/[.07]'):entry['5m']?.directionalConfirmation?.status==='WATCH'?'border-amber-400/30 bg-amber-400/[.055]':'border-white/10 bg-white/[.025]'} px-3 py-2.5">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <span class="text-[10px] font-black tracking-[.13em] text-gray-300">DIRECTIONAL CONFIRMATION · 5M</span>
-              <span class="rounded-md border px-2 py-1 text-[9px] font-black ${entry['5m']?.directionalConfirmation?.status==='CONFIRMED'?(entry['5m'].directionalConfirmation.dir==='BULLISH'?'border-emerald-400/30 text-emerald-300':'border-rose-400/30 text-rose-300'):entry['5m']?.directionalConfirmation?.status==='WATCH'?'border-amber-400/30 text-amber-300':'border-white/10 text-gray-400'}">${entry['5m']?.directionalConfirmation?.title||'WAITING FOR VERIFIED 5M DATA'}</span>
+              <span class="text-[9px] font-black tracking-[.12em] text-gray-400">TRADE DIRECTION · 5M</span>
+              <span class="rounded-md border px-2 py-1 text-[9px] font-black ${entry['5m']?.directionalConfirmation?.status==='CONFIRMED'?(entry['5m'].directionalConfirmation.dir==='BULLISH'?'border-emerald-400/30 text-emerald-300':'border-rose-400/30 text-rose-300'):entry['5m']?.directionalConfirmation?.status==='WATCH'?'border-amber-400/30 text-amber-300':'border-white/10 text-gray-400'}">${entry['5m']?.directionalConfirmation?.title||'WAITING FOR VERIFIED DATA'}</span>
             </div>
-            <p class="mt-2 text-[11px] leading-relaxed text-gray-300">${entry['5m']?.directionalConfirmation?.detail||'A directional call appears only after verified completed candles confirm the move. No signal is issued from an unconfirmed sweep.'}</p>
-            <div class="mt-2 text-[9px] font-semibold tracking-wide text-gray-500">POSSIBLE DIRECTION · NOT A GUARANTEED FORECAST</div>
+            <p class="mt-1.5 text-[11px] leading-snug text-gray-300">${entry['5m']?.directionalConfirmation?.detail||'Confirmed sweep or structure break will show a simple BUY/SELL setup condition.'}</p>
           </div>
         `;
       }
