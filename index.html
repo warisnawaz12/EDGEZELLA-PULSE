@@ -1705,7 +1705,7 @@
         return {open:false,label:'NEXT MARKET REOPEN',target:zonedWallToUtc(d.getUTCFullYear(),d.getUTCMonth()+1,d.getUTCDate(),18,5,'America/New_York'),status:'DAILY BREAK',closureType:'DAILY MAINTENANCE'};
       }
       const closeDate=new Date(Date.UTC(+p.year,+p.month-1,+p.day+((day===0||mins>=weeklyOpen)?1:0)));
-      return {open:true,label:'NEXT MARKET CLOSE',target:zonedWallToUtc(closeDate.getUTCFullYear(),closeDate.getUTCMonth()+1,closeDate.getUTCDate(),16,58,'America/New_York'),status:'MARKET OPEN',closureType:'WEEKEND CLOSING'};
+      return {open:true,label:'NEXT MARKET CLOSE',target:zonedWallToUtc(closeDate.getUTCFullYear(),closeDate.getUTCMonth()+1,closeDate.getUTCDate(),16,58,'America/New_York'),status:'MARKET OPEN',closureType:day===5?'WEEKEND CLOSING':'DAILY MAINTENANCE'};
     }
     function getBoardStockEvent(now, holidays=[]) {
       const zone='America/New_York',p=getZonedParts(now,zone),mins=p.minutes,day=p.weekdayNum;
@@ -1719,13 +1719,13 @@
       const today=new Date(Date.UTC(+p.year,+p.month-1,+p.day));
       if(isWeekday&&isEarly&&mins<openMin){
         const openAt=at(today,9,30),closeAt=at(today,13,0);
-        return {isOpen:false,label:'NEXT MARKET OPEN',target:openAt,status:'EARLY CLOSE',holidayName:todayHoliday.name,sessionOpenAt:openAt,earlyCloseAt:closeAt,detail:'Shortened cash-equity session today · opens 9:30 AM ET and closes 1:00 PM ET.'};
+        return {isOpen:false,label:'NEXT MARKET OPEN',target:openAt,status:'EARLY CLOSE',closureType:'EARLY HOLIDAY CLOSE',holidayName:todayHoliday.name,sessionOpenAt:openAt,earlyCloseAt:closeAt,detail:'Shortened cash-equity session today · opens 9:30 AM ET and closes 1:00 PM ET.'};
       }
       if(isWeekday&&!fullClosed){
         const closeMin=isEarly?earlyClose:regularClose;
         if(mins>=openMin&&mins<closeMin){
           const target=at(today,Math.floor(closeMin/60),closeMin%60);
-          return {isOpen:true,label:isEarly?'NEXT EARLY CLOSE':'NEXT MARKET CLOSE',target,status:isEarly?'EARLY CLOSE':'OPEN',holidayName:isEarly?todayHoliday.name:null,earlyCloseAt:isEarly?target:null,detail:isEarly?'Shortened cash-equity session · scheduled close 1:00 PM ET.':'Regular NYSE/Nasdaq cash session.'};
+          return {isOpen:true,label:isEarly?'NEXT EARLY CLOSE':'NEXT MARKET CLOSE',target,status:isEarly?'EARLY CLOSE':'OPEN',closureType:isEarly?'EARLY HOLIDAY CLOSE':null,holidayName:isEarly?todayHoliday.name:null,earlyCloseAt:isEarly?target:null,detail:isEarly?'Shortened cash-equity session · scheduled close 1:00 PM ET.':'Regular NYSE/Nasdaq cash session.'};
         }
         if(mins<openMin&&!isEarly){
           const target=at(today,9,30);
