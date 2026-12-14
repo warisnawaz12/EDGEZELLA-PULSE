@@ -1290,12 +1290,9 @@
               (q.timestamp ? Math.max(0,(Date.now()-Date.parse(q.timestamp))/1000) : null);
             if (q.marketState !== 'open' || q.stale === true || age == null || age > 300) {
               info.price = info.chg = info.pct = info.low = info.high = null;
-              info.history = historyBars ? historyBars.map(b => {
-                const d = new Date(b.t), prev = null;
-                return {iso:d.toISOString().slice(0,10),dateStr:d.toLocaleDateString('en-US',{month:'short',day:'numeric'}),open:b.o,high:b.h,low:b.l,close:b.c,chg:0,pct:0};
-              }).reverse() : [];
               info.moveFeed = q.marketState === 'closed' ? 'BiQuote · Market closed' : 'BiQuote · Stale/unverified quote';
-              throw new Error(info.moveFeed);
+              info.quoteUpdatedAt = null;
+              return;
             }
             const price = Number(q.mid);
             if (!Number.isFinite(price) || price<=0) throw new Error('BiQuote mid quote missing/invalid');
@@ -1312,7 +1309,6 @@
             info.high = Number(Math.max(high,price).toFixed(info.decimals));
             if (historyBars && historyBars.length) {
               info.history = historyBars.map((b,idx,arr) => {
-                const prev = idx>0 ? arr[idx-1].c : b.o;
                 const d = new Date(b.t);
                 return {iso:d.toISOString().slice(0,10),dateStr:d.toLocaleDateString('en-US',{month:'short',day:'numeric'}),open:b.o,high:b.h,low:b.l,close:b.c,chg:b.c-b.o,pct:b.o?((b.c-b.o)/b.o)*100:0};
               }).reverse();
