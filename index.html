@@ -1872,7 +1872,7 @@
       const todayUtc = new Date().toISOString().slice(0,10);
       const futureExnessChanges = EXNESS_HOLIDAY_CHANGES.filter(item => item.date >= todayUtc);
       const marketGroups = [
-        {label:'METALS · GOLD / XAUUSD',match:/(?:XAUUSD?|\\bGOLD\\b|\\bMETALS?\\b)/i},
+        {label:'METALS · GOLD / XAUUSD',match:/(?:XAUUSD?|\bGOLD\b|\bMETALS?\b)/i},
         {label:'OIL · USOIL',match:/USOIL/i},
         {label:'US INDICES · USTEC / US30',match:/US30|USTEC|USTECH/i},
         {label:'US SHARES CFDs',match:/US Stocks/i}
