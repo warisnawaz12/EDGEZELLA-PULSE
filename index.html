@@ -3438,22 +3438,21 @@
       let eventEl=document.getElementById('bias-event-timeline');
       if(!eventEl&&heroEl){eventEl=document.createElement('div');eventEl.id='bias-event-timeline';eventEl.className='mt-3 sub-panel p-3.5';heroEl.insertAdjacentElement('afterend',eventEl);}
       if(eventEl){
-        const eventRows=[];
-        ['1d','1h','5m'].forEach(tf=>{
-          const d=entry[tf];
-          (d?.events||[]).forEach(ev=>eventRows.push({...ev,tf}));
-        });
-        const visibleEvents=eventRows.filter(ev=>ev.type==='STRUCTURE'||ev.type==='LIQUIDITY'||ev.type==='POOL');
-        // Show each timeframe's own confirmed event. Do not hide a valid CHoCH/BOS just because the weighted overall bias disagrees.
-        visibleEvents.sort((a,b)=>(b.time||0)-(a.time||0));
-        const unique=visibleEvents.filter((ev,i,arr)=>arr.findIndex(x=>x.type===ev.type&&x.title===ev.title&&x.level===ev.level&&x.tf===ev.tf)===i).slice(0,6);
-        eventEl.innerHTML='<div class="flex items-center justify-between gap-2 mb-2.5"><div class="text-[10px] font-black tracking-[.14em] text-gray-300">LIVE MARKET STRUCTURE EVENTS</div><span class="text-[9px] text-gray-500">CONFIRMED CLOSED-CANDLE EVENTS</span></div>'+
-          ((!entry['1d']&&!entry['1h']&&!entry['5m'])?'<div class="rounded-lg border border-dashed border-white/10 px-3 py-4 text-center text-[10px] text-amber-300">No verified completed-candle feed. Waiting for source data…</div>':unique.length?'<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">'+unique.map(ev=>{
+        const activeTf=BIAS_ACTIVE_TF;
+        const activeData=entry[activeTf];
+        // The event panel follows the selected timeframe only; each symbol uses its own cached feed.
+        const unique=(activeData?.events||[])
+          .filter(ev=>ev.type==='STRUCTURE'||ev.type==='LIQUIDITY'||ev.type==='POOL')
+          .sort((a,b)=>(b.time||0)-(a.time||0))
+          .filter((ev,i,arr)=>arr.findIndex(x=>x.type===ev.type&&x.title===ev.title&&x.level===ev.level)===i)
+          .slice(0,6);
+        eventEl.innerHTML='<div class="flex items-center justify-between gap-2 mb-2.5"><div class="text-[10px] font-black tracking-[.14em] text-gray-300">LIVE MARKET STRUCTURE EVENTS · '+activeTf.toUpperCase()+'</div><span class="text-[9px] text-gray-500">'+activeTf.toUpperCase()+' CLOSED CANDLES ONLY</span></div>'+
+          (!activeData?'<div class="rounded-lg border border-dashed border-white/10 px-3 py-4 text-center text-[10px] text-amber-300">No verified '+activeTf.toUpperCase()+' candle feed for '+sym+'. Waiting for source data…</div>':unique.length?'<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">'+unique.map(ev=>{
             const cls=ev.dir==='BULLISH'?'event-bull':ev.dir==='BEARISH'?'event-bear':'event-neutral';
             const icon=ev.type==='LIQUIDITY'?'◉':'⌁';
             const tm=ev.time?new Date(ev.time).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Karachi'})+' PKT':'--';
-            return '<div class="bias-event-card '+cls+'"><div class="bias-event-topline"><span class="bias-event-title">'+icon+' '+ev.title+'</span><span class="bias-event-tf">'+ev.tf.toUpperCase()+'</span></div><div class="bias-event-detail">'+ev.detail+'</div><div class="bias-event-meta"><span class="bias-event-level">LEVEL · '+Number(ev.level).toFixed(info.decimals)+'</span><span>'+tm+' PKT</span></div></div>';
-          }).join('')+'</div>':'<div class="rounded-lg border border-dashed border-white/10 px-3 py-4 text-center text-[10px] text-gray-500">No confirmed BOS, CHoCH or liquidity sweep in the latest completed candles. Monitoring swing levels…</div>');
+            return '<div class="bias-event-card '+cls+'"><div class="bias-event-topline"><span class="bias-event-title">'+icon+' '+ev.title+'</span></div><div class="bias-event-detail">'+ev.detail+'</div><div class="bias-event-meta"><span class="bias-event-level">LEVEL · '+Number(ev.level).toFixed(info.decimals)+'</span><span>'+tm+' PKT</span></div></div>';
+          }).join('')+'</div>':'<div class="rounded-lg border border-dashed border-white/10 px-3 py-4 text-center text-[10px] text-gray-500">No confirmed BOS, CHoCH or liquidity sweep in the latest completed '+activeTf.toUpperCase()+' candles for '+sym+'. Monitoring this timeframe…</div>');
       }
 
       const tfMeta = [
