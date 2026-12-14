@@ -1618,19 +1618,24 @@
       }
       return null;
     }
-    function getBoardGoldEvent(now) {
-      const p=getZonedParts(now,'America/New_York'),day=p.weekdayNum,mins=p.minutes;
-      const weeklyOpen=18*60+5, weeklyClose=16*60+58;
-      if(day===6||(day===0&&mins<weeklyOpen)||(day===5&&mins>=weeklyClose)){
-        let add=day===6?1:day===5?2:0;const d=new Date(Date.UTC(+p.year,+p.month-1,+p.day+add));
-        return {open:false,label:'NEXT MARKET OPEN',target:zonedWallToUtc(d.getUTCFullYear(),d.getUTCMonth()+1,d.getUTCDate(),18,5,'America/New_York'),status:'WEEKEND CLOSED'};
+    function getBoardInstrumentEvent(symbol,now) {
+      const c=MARKET_HOURS[symbol];if(!c)return null;
+      const p=getZonedParts(now,c.zone),day=p.weekdayNum,mins=p.minutes;
+      const makeTarget=(base,minute)=>zonedWallToUtc(base.getUTCFullYear(),base.getUTCMonth()+1,base.getUTCDate(),Math.floor(minute/60),minute%60,c.zone);
+      const dateAt=add=>new Date(Date.UTC(Number(p.year),Number(p.month)-1,Number(p.day)+add));
+      if(day===6||(day===0&&mins<c.openMin)||(day===5&&mins>=c.closeMin)){
+        const add=day===6?1:day===5?2:0,base=dateAt(add);
+        return {open:false,label:'NEXT WEEKLY REOPEN',target:makeTarget(base,c.openMin),status:'WEEKEND CLOSED',reason:'Weekly market closure. Trading resumes at the next scheduled Sunday/Monday opening.'};
       }
-      if(day>=1&&day<=4&&mins>=weeklyClose&&mins<weeklyOpen){
-        const d=new Date(Date.UTC(+p.year,+p.month-1,+p.day));
-        return {open:false,label:'NEXT MARKET REOPEN',target:zonedWallToUtc(d.getUTCFullYear(),d.getUTCMonth()+1,d.getUTCDate(),18,5,'America/New_York'),status:'DAILY BREAK'};
+      if(day>=1&&day<=4&&mins>=c.closeMin&&mins<c.openMin){
+        return {open:false,label:'NEXT DAILY REOPEN',target:makeTarget(dateAt(0),c.openMin),status:'DAILY MAINTENANCE',reason:'Scheduled daily maintenance / rollover pause. Trading is expected to resume at the displayed time.'};
       }
-      const closeDate=new Date(Date.UTC(+p.year,+p.month-1,+p.day+((day===0||mins>=weeklyOpen)?1:0)));
-      return {open:true,label:'NEXT MARKET CLOSE',target:zonedWallToUtc(closeDate.getUTCFullYear(),closeDate.getUTCMonth()+1,closeDate.getUTCDate(),16,58,'America/New_York'),status:'MARKET OPEN'};
+      const closeBase=dateAt(0);
+      if(mins<c.closeMin){
+        return {open:true,label:'NEXT DAILY CLOSE',target:makeTarget(closeBase,c.closeMin),status:'OPEN',reason:'Trading session is active. The countdown is to the next scheduled daily maintenance or weekly close.'};
+      }
+      const nextBase=dateAt(day===5?3:1);
+      return {open:true,label:'NEXT DAILY CLOSE',target:makeTarget(nextBase,c.closeMin),status:'OPEN',reason:'Trading session is active. The next scheduled close is shown in PKT.'};
     }
     function getBoardStockEvent(now, holidays=[]) {
       const zone='America/New_York',p=getZonedParts(now,zone),mins=p.minutes,day=p.weekdayNum;
@@ -1671,27 +1676,34 @@
     function renderGlobalMarketBoard(){
       const el=document.getElementById('global-market-board');if(!el)return;
       const now=new Date(),ny=getZonedParts(now,'America/New_York'),holiday=US_EQUITY_HOLIDAYS.find(h=>h.date===ny.iso);
-      const fx=getBoardNextWeekdayEvent('America/New_York',0,17*60+5,5,16*60+59,now);
-      const gold=getBoardGoldEvent(now);
+      const fx=getBoardInstrumentEvent('EURUSD',now);
+      const gold=getBoardInstrumentEvent('XAUUSD',now);
+      const oil=getBoardInstrumentEvent('USOIL',now);
+      const nasdaq=getBoardInstrumentEvent('USTEC',now);
+      const dow=getBoardInstrumentEvent('US30',now);
       const stocks=getBoardStockEvent(now,US_EQUITY_HOLIDAYS);
       const cards=[
-        {name:'FOREX PAIRS',symbol:'EURUSD · GBPUSD · majors',event:fx,zone:'NEW YORK SESSION',note:'Weekly · Sun–Fri',reason:fx?.isOpen?'Forex trading session is active. The weekly market close is approaching; broker-specific rollover pauses may still apply.':'Forex is closed for the weekly weekend break. The countdown shows the next scheduled weekly reopen.'},
-        {name:'GOLD · XAUUSD',symbol:'Spot metals CFD',event:gold,zone:'EXNESS METALS HOURS',note:'Daily maintenance + weekend break',reason:gold?.open?'Gold is trading now. Exness schedules a short daily maintenance pause and a separate weekend closure.':'Gold is temporarily unavailable during its '+(gold?.status==='DAILY BREAK'?'scheduled daily maintenance break':'weekly weekend closure')+'. The countdown shows the next scheduled reopen.'},
-        {name:'US STOCKS',symbol:'NYSE · NASDAQ cash market',event:stocks,zone:'NEW YORK EXCHANGE',note:holiday?.name||'Mon–Fri · exchange holidays apply',reason:stocks?.isOpen?(stocks.status==='EARLY CLOSE'?'Today is a shortened exchange session; the countdown is to the early close.':'NYSE/Nasdaq regular cash session is open; the countdown is to the 4:00 PM ET close.'):'The US cash-equity session is currently closed. The countdown shows the next eligible 9:30 AM ET open; weekends and full exchange holidays are skipped.'},
-        {name:'CRYPTO',symbol:'BTC · ETH',event:null,zone:'24 / 7 MARKET',note:'Broker maintenance / symbol exceptions may apply',reason:'Crypto markets generally trade 24/7. Your broker or individual symbol may still have maintenance or service interruptions.'}
+        {name:'FOREX PAIRS',symbol:'EURUSD · GBPUSD · major FX pairs',event:fx,source:'STANDARD FX SESSION',note:'Sun–Fri · daily rollover can affect liquidity',reason:fx?.open?'Forex session is active. Daily rollover can bring wider spreads or brief instrument pauses; weekly closure is separate.':'Forex is in its scheduled daily/weekly pause. Countdown shows the next scheduled reopen.'},
+        {name:'GOLD · XAUUSD',symbol:'Exness spot metals CFD',event:gold,source:'METALS SESSION',note:'Daily maintenance + weekend closure',reason:gold?.reason||'Gold follows its own metals trading schedule. Holiday changes may alter these hours.'},
+        {name:'OIL · USOIL',symbol:'WTI crude oil CFD',event:oil,source:'ENERGY SESSION',note:'Daily maintenance + weekend closure',reason:oil?.reason||'Oil has instrument-specific daily pauses and holiday changes; verify special notices before trading.'},
+        {name:'NASDAQ · USTEC',symbol:'Nasdaq 100 index CFD',event:nasdaq,source:'INDEX CFD SESSION',note:'CFD hours may differ from Nasdaq cash hours',reason:nasdaq?.reason||'Index CFD session follows its broker schedule, not the cash exchange clock.'},
+        {name:'DOW · US30',symbol:'Wall Street 30 index CFD',event:dow,source:'INDEX CFD SESSION',note:'CFD hours may differ from NYSE cash hours',reason:dow?.reason||'Index CFD session follows its broker schedule, not the cash exchange clock.'},
+        {name:'US STOCKS',symbol:'NYSE · NASDAQ cash equities',event:stocks,source:'US EXCHANGE CASH SESSION',note:holiday?.name||'Mon–Fri · exchange holidays apply',reason:stocks?.isOpen?(stocks.status==='EARLY CLOSE'?'Today is a shortened cash-equity session; countdown is to the published early close.':'NYSE/Nasdaq regular cash session is open; countdown is to 4:00 PM ET.'):'US cash equities are closed. Countdown shows the next eligible exchange open; weekends and full holidays are skipped.'},
+        {name:'CRYPTO',symbol:'BTC · ETH',event:null,source:'24 / 7 MARKET',note:'Broker / symbol maintenance exceptions may apply',reason:'Crypto markets generally trade 24/7. Individual brokers or symbols can still have maintenance or service interruptions.'}
       ];
       el.innerHTML=cards.map(c=>{
         const live=c.name==='CRYPTO';
-        const ev=c.name==='GOLD · XAUUSD'?gold:c.event;
-        const open=live?true:(c.name==='GOLD · XAUUSD'?gold.open:c.event?.isOpen);
-        const early=!!(ev?.status==='EARLY CLOSE' || ev?.label?.includes('EARLY CLOSE'));
-        const status=live?'OPEN 24/7':early?'EARLY CLOSE':open?'OPEN':(ev?.status?.includes('HOLIDAY')?'HOLIDAY CLOSED':'CLOSED');
+        const ev=c.event;
+        const open=live?true:(c.name==='US STOCKS'?!!c.event?.isOpen:!!c.event?.open);
+        const early=!!(ev?.status==='EARLY CLOSE'||ev?.label?.includes('EARLY CLOSE'));
+        const status=live?'OPEN 24/7':early?'EARLY CLOSE':open?'OPEN':(ev?.status?.includes('HOLIDAY')?'HOLIDAY CLOSED':ev?.status==='DAILY MAINTENANCE'?'DAILY BREAK':'CLOSED');
         const stateClass=early?'status-early':open?'status-open':'status-closed';
         const target=ev?.target;
         const eventLabel=live?'NO SCHEDULED MARKET CLOSE':ev?.label||'SCHEDULE CHECK';
         const eventTime=target?formatPkt(target):live?'24 hours · 7 days':'Schedule unavailable';
         const countdown=target?formatNewsCountdown(target.toISOString()):'—';
-        return '<div class="global-market-card '+stateClass+' rounded-xl border bg-[#090912] p-4 sm:p-5 min-w-0"><div class="flex items-center justify-between gap-2"><span class="text-[10px] font-black tracking-[.12em] text-white">'+c.name+'</span><span class="global-market-status">'+status+'</span></div><div class="mt-1 text-[9px] text-gray-500">'+c.symbol+'</div><div class="mt-3 text-[10px] sm:text-xs font-extrabold tracking-[.13em]" style="color:var(--accent)">'+eventLabel+'</div><div class="mt-1 text-base sm:text-lg font-black text-white">'+eventTime+'</div><div class="mt-1 flex items-center justify-between gap-2"><span class="text-[10px] sm:text-xs text-gray-400">'+(target?(open?'LIVE CLOSING COUNTDOWN':'LIVE OPENING COUNTDOWN'):c.zone)+'</span><strong class="global-market-countdown font-mono font-black" style="color:var(--accent)" '+(target?'data-market-open-countdown="'+target.toISOString()+'"':'')+'>'+(target?countdown:'24/7*')+'</strong></div><div class="global-market-reason mt-3 rounded-lg border border-white/10 bg-white/[.025] px-3 py-2 text-[10px] sm:text-[11px] leading-relaxed text-gray-300"><span class="font-extrabold tracking-wider" style="color:var(--accent)">WHY / SCHEDULE · </span>'+c.reason+'</div><div class="mt-2 text-[10px] sm:text-xs text-gray-500">'+c.note+'</div></div>';
+        const action=target?(open?'LIVE CLOSING COUNTDOWN':'LIVE OPENING COUNTDOWN'):c.source;
+        return '<div class="global-market-card '+stateClass+' rounded-xl border bg-[#090912] p-4 sm:p-5 min-w-0"><div class="flex items-center justify-between gap-2"><span class="text-[10px] font-black tracking-[.12em] text-white">'+c.name+'</span><span class="global-market-status">'+status+'</span></div><div class="mt-1 text-[9px] text-gray-500">'+c.symbol+'</div><div class="mt-3 text-[10px] sm:text-xs font-extrabold tracking-[.13em]" style="color:var(--accent)">'+eventLabel+'</div><div class="mt-1 text-base sm:text-lg font-black text-white">'+eventTime+'</div><div class="mt-1 flex items-center justify-between gap-2"><span class="text-[10px] sm:text-xs text-gray-400">'+action+'</span><strong class="global-market-countdown font-mono font-black" style="color:var(--accent)" '+(target?'data-market-open-countdown="'+target.toISOString()+'"':'')+'>'+(target?countdown:'24/7*')+'</strong></div><div class="global-market-reason mt-3 rounded-lg border border-white/10 bg-white/[.025] px-3 py-2 text-[10px] sm:text-[11px] leading-relaxed text-gray-300"><span class="font-extrabold tracking-wider" style="color:var(--accent)">WHY / SCHEDULE · </span>'+c.reason+'</div><div class="mt-2 text-[10px] sm:text-xs text-gray-500">'+c.note+' · '+c.source+'</div></div>';
       }).join('');
     }
 
