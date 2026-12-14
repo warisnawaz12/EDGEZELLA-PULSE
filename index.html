@@ -3443,9 +3443,10 @@
           const d=entry[tf];
           (d?.events||[]).forEach(ev=>eventRows.push({...ev,tf}));
         });
-        const alignedEvents=eventRows.filter(ev=>(overall.dir==='BULLISH'||overall.dir==='BEARISH')&&getBiasAlignedEventDirection(ev)===overall.dir);
-        alignedEvents.sort((a,b)=>(b.time||0)-(a.time||0));
-        const unique=alignedEvents.filter((ev,i,arr)=>arr.findIndex(x=>x.type===ev.type&&x.title===ev.title&&x.level===ev.level)===i).slice(0,4);
+        const visibleEvents=eventRows.filter(ev=>ev.type==='STRUCTURE'||ev.type==='LIQUIDITY'||ev.type==='POOL');
+        // Show each timeframe's own confirmed event. Do not hide a valid CHoCH/BOS just because the weighted overall bias disagrees.
+        visibleEvents.sort((a,b)=>(b.time||0)-(a.time||0));
+        const unique=visibleEvents.filter((ev,i,arr)=>arr.findIndex(x=>x.type===ev.type&&x.title===ev.title&&x.level===ev.level&&x.tf===ev.tf)===i).slice(0,6);
         eventEl.innerHTML='<div class="flex items-center justify-between gap-2 mb-2.5"><div class="text-[10px] font-black tracking-[.14em] text-gray-300">LIVE MARKET STRUCTURE EVENTS</div><span class="text-[9px] text-gray-500">CONFIRMED CLOSED-CANDLE EVENTS</span></div>'+
           ((!entry['1d']&&!entry['1h']&&!entry['5m'])?'<div class="rounded-lg border border-dashed border-white/10 px-3 py-4 text-center text-[10px] text-amber-300">No verified completed-candle feed. Waiting for source data…</div>':unique.length?'<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">'+unique.map(ev=>{
             const cls=ev.dir==='BULLISH'?'event-bull':ev.dir==='BEARISH'?'event-bear':'event-neutral';
