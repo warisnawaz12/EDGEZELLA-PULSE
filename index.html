@@ -1689,7 +1689,7 @@
         let minute=targetMin;
         if(holiday && holiday.status==='EARLY CLOSE' && isOpen) minute=13*60;
         if(add===0 && ((isOpen&&minute<=mins)||(!isOpen&&minute<=mins))) continue;
-        return {isOpen,target:zonedWallToUtc(d.getUTCFullYear(),d.getUTCMonth()+1,d.getUTCDate(),Math.floor(minute/60),minute%60,zone),label:isOpen?'NEXT MARKET CLOSE':'NEXT MARKET OPEN'};
+        return {isOpen,target:zonedWallToUtc(d.getUTCFullYear(),d.getUTCMonth()+1,d.getUTCDate(),Math.floor(minute/60),minute%60,zone),label:isOpen?'NEXT MARKET CLOSE':'NEXT MARKET OPEN',status:isOpen?'WEEKEND CLOSE NEXT':'WEEKEND CLOSED',closureType:isOpen?'WEEKEND CLOSING':'WEEKEND CLOSING'};
       }
       return null;
     }
@@ -1698,21 +1698,22 @@
       const weeklyOpen=18*60+5, weeklyClose=16*60+58;
       if(day===6||(day===0&&mins<weeklyOpen)||(day===5&&mins>=weeklyClose)){
         let add=day===6?1:day===5?2:0;const d=new Date(Date.UTC(+p.year,+p.month-1,+p.day+add));
-        return {open:false,label:'NEXT MARKET OPEN',target:zonedWallToUtc(d.getUTCFullYear(),d.getUTCMonth()+1,d.getUTCDate(),18,5,'America/New_York'),status:'WEEKEND CLOSED'};
+        return {open:false,label:'NEXT MARKET OPEN',target:zonedWallToUtc(d.getUTCFullYear(),d.getUTCMonth()+1,d.getUTCDate(),18,5,'America/New_York'),status:'WEEKEND CLOSED',closureType:'WEEKEND CLOSING'};
       }
       if(day>=1&&day<=4&&mins>=weeklyClose&&mins<weeklyOpen){
         const d=new Date(Date.UTC(+p.year,+p.month-1,+p.day));
-        return {open:false,label:'NEXT MARKET REOPEN',target:zonedWallToUtc(d.getUTCFullYear(),d.getUTCMonth()+1,d.getUTCDate(),18,5,'America/New_York'),status:'DAILY BREAK'};
+        return {open:false,label:'NEXT MARKET REOPEN',target:zonedWallToUtc(d.getUTCFullYear(),d.getUTCMonth()+1,d.getUTCDate(),18,5,'America/New_York'),status:'DAILY BREAK',closureType:'DAILY MAINTENANCE'};
       }
       const closeDate=new Date(Date.UTC(+p.year,+p.month-1,+p.day+((day===0||mins>=weeklyOpen)?1:0)));
-      return {open:true,label:'NEXT MARKET CLOSE',target:zonedWallToUtc(closeDate.getUTCFullYear(),closeDate.getUTCMonth()+1,closeDate.getUTCDate(),16,58,'America/New_York'),status:'MARKET OPEN'};
+      return {open:true,label:'NEXT MARKET CLOSE',target:zonedWallToUtc(closeDate.getUTCFullYear(),closeDate.getUTCMonth()+1,closeDate.getUTCDate(),16,58,'America/New_York'),status:'MARKET OPEN',closureType:'WEEKEND CLOSING'};
     }
     function getBoardStockEvent(now, holidays=[]) {
       const zone='America/New_York',p=getZonedParts(now,zone),mins=p.minutes,day=p.weekdayNum;
       const openMin=9*60+30,regularClose=16*60,earlyClose=13*60;
       const todayHoliday=holidays.find(h=>h.date===p.iso);
       const isWeekday=day>=1&&day<=5;
-      const isEarly=todayHoliday?.status==='EARLY CLOSE';
+      const todayStatus=String(todayHoliday?.status||'').toUpperCase();
+      const isEarly=!!todayHoliday&&(todayStatus.includes('EARLY')||!!todayHoliday.closeEt);
       const fullClosed=!!todayHoliday&&!isEarly;
       const at=(date,hour,minute)=>zonedWallToUtc(date.getUTCFullYear(),date.getUTCMonth()+1,date.getUTCDate(),hour,minute,zone);
       const today=new Date(Date.UTC(+p.year,+p.month-1,+p.day));
@@ -1736,6 +1737,7 @@
           // Regular cash session has ended; find the next valid cash-market opening.
         }
       }
+      const isWeekend=!isWeekday;
       for(let add=1;add<=30;add++){
         const d=new Date(Date.UTC(+p.year,+p.month-1,+p.day+add)),wd=d.getUTCDay();
         if(wd===0||wd===6)continue;
@@ -1745,9 +1747,10 @@
         const wasTodayEarly=isEarly&&isWeekday&&mins>=earlyClose;
         return {
           isOpen:false,label:'NEXT MARKET OPEN',target,
-          status:fullClosed?'HOLIDAY CLOSED':wasTodayEarly?'CLOSED AFTER EARLY CLOSE':'CLOSED',
+          status:fullClosed?'HOLIDAY CLOSED':wasTodayEarly?'CLOSED AFTER EARLY CLOSE':isWeekend?'WEEKEND CLOSED':'CLOSED',
+          closureType:fullClosed?'HOLIDAY CLOSING':isWeekend?'WEEKEND CLOSING':wasTodayEarly?'EARLY CLOSE COMPLETE':null,
           holidayName:fullClosed?todayHoliday.name:wasTodayEarly?todayHoliday.name:null,
-          detail:fullClosed?'NYSE/Nasdaq cash market is closed for '+todayHoliday.name+'. Next valid session opening is shown below.':wasTodayEarly?'Today’s shortened session ended at 1:00 PM ET. Next valid cash session is shown below.':null
+          detail:fullClosed?'NYSE/Nasdaq cash market is closed for '+todayHoliday.name+'. Next valid session opening is shown below.':wasTodayEarly?'Today’s shortened session ended at 1:00 PM ET. Next valid cash session is shown below.':isWeekend?'Weekend closure · the next valid NYSE/Nasdaq cash session opening is shown below.':null
         };
       }
       return null;
@@ -1778,8 +1781,9 @@
         const open=live?true:(c.name==='GOLD · XAUUSD'?gold.open:c.event?.isOpen);
         const early=!!(ev?.status==='EARLY CLOSE' || ev?.label?.includes('EARLY CLOSE'));
         const holidayClosed=!!(ev?.status==='HOLIDAY CLOSED');
-        const status=live?'OPEN 24/7':holidayClosed?'HOLIDAY CLOSED':early?(open?'EARLY CLOSE':'EARLY CLOSE TODAY'):open?'OPEN':'CLOSED';
-        const stateClass=holidayClosed?'status-holiday':early?'status-early':open?'status-open':'status-closed';
+        const weekendClosed=!!(ev?.status==='WEEKEND CLOSED');
+        const status=live?'OPEN 24/7':holidayClosed?'HOLIDAY CLOSED':weekendClosed?'WEEKEND CLOSED':early?(open?'EARLY CLOSE':'EARLY CLOSE TODAY'):open?'OPEN':'CLOSED';
+        const stateClass=holidayClosed?'status-holiday':weekendClosed?'status-closed':early?'status-early':open?'status-open':'status-closed';
         const target=ev?.target;
         const eventLabel=live?'NO SCHEDULED MARKET CLOSE':ev?.label||'SCHEDULE CHECK';
         const eventTime=target?formatPkt(target):live?'24 hours · 7 days':'Schedule unavailable';
@@ -1787,7 +1791,11 @@
         const holidayDetail=ev?.detail?'<div class="mt-1 text-amber-200">'+ev.detail+'</div>':'';
         const holidayName=ev?.holidayName?'<div class="mt-1 text-rose-200 font-bold">'+ev.holidayName+'</div>':'';
         const countdownLabel=target?(open?'LIVE CLOSING COUNTDOWN':'LIVE OPENING COUNTDOWN'):c.zone;
-        return '<div class="global-market-card '+stateClass+' rounded-xl border bg-[#090912] p-4 sm:p-5 min-w-0"><div class="flex items-center justify-between gap-2"><span class="text-[10px] font-black tracking-[.12em] text-white">'+(c.title||c.name)+'</span><span class="global-market-status">'+status+'</span></div><div class="mt-1 text-[9px] text-gray-500">'+c.symbol+'</div><div class="mt-3 text-[10px] sm:text-xs font-extrabold tracking-[.13em]" style="color:var(--accent)">'+eventLabel+'</div><div class="mt-1 text-base sm:text-lg font-black text-white">'+eventTime+'</div><div class="mt-1 flex items-center justify-between gap-2"><span class="text-[10px] sm:text-xs text-gray-400">'+countdownLabel+'</span><strong class="global-market-countdown font-mono font-black" style="color:var(--accent)" '+(target?'data-market-open-countdown="'+target.toISOString()+'"':'')+'>'+(target?countdown:'24/7*')+'</strong></div><div class="global-market-reason mt-3 rounded-lg border border-white/10 bg-white/[.025] px-3 py-2 text-[10px] sm:text-[11px] leading-relaxed text-gray-300"><span class="font-extrabold tracking-wider" style="color:var(--accent)">WHY / SCHEDULE · </span>'+c.reason+holidayName+holidayDetail+'</div><div class="mt-2 text-[10px] sm:text-xs text-gray-500">'+c.note+'</div></div>';
+        const closureTag=ev?.closureType?'<div class="mt-1 text-[9px] font-extrabold tracking-wider '+(holidayClosed?'text-rose-300':weekendClosed?'text-sky-300':'text-amber-300')+'">'+ev.closureType+'</div>':'';
+        const nextHoliday= c.name==='US STOCKS' ? US_EQUITY_HOLIDAYS.filter(h=>h.date>ny.iso).sort((a,b)=>a.date.localeCompare(b.date))[0] : null;
+        let nextHolidayMarkup='';
+        if(nextHoliday){const [hy,hm,hd]=nextHoliday.date.split('-').map(Number);const holidayAt=zonedWallToUtc(hy,hm,hd,0,0,'America/New_York');const holidayKind=(String(nextHoliday.status||'').toUpperCase().includes('EARLY')||nextHoliday.closeEt)?'EARLY CLOSE':'FULL CLOSURE';nextHolidayMarkup='<div class="mt-2 flex items-center justify-between gap-2 border-t border-white/10 pt-2"><span class="min-w-0 text-[9px] font-bold text-amber-200">NEXT HOLIDAY · '+nextHoliday.name+' · '+nextHoliday.date+' · '+holidayKind+'</span><strong class="shrink-0 font-mono text-[10px] text-amber-300" data-market-open-countdown="'+holidayAt.toISOString()+'">'+formatNewsCountdown(holidayAt.toISOString())+'</strong></div>';}
+        return '<div class="global-market-card '+stateClass+' rounded-xl border bg-[#090912] p-4 sm:p-5 min-w-0"><div class="flex items-center justify-between gap-2"><span class="text-[10px] font-black tracking-[.12em] text-white">'+(c.title||c.name)+'</span><span class="global-market-status">'+status+'</span></div><div class="mt-1 text-[9px] text-gray-500">'+c.symbol+'</div>'+closureTag+'<div class="mt-3 text-[10px] sm:text-xs font-extrabold tracking-[.13em]" style="color:var(--accent)">'+eventLabel+'</div><div class="mt-1 text-base sm:text-lg font-black text-white">'+eventTime+'</div><div class="mt-1 flex items-center justify-between gap-2"><span class="text-[10px] sm:text-xs text-gray-400">'+countdownLabel+'</span><strong class="global-market-countdown font-mono font-black" style="color:var(--accent)" '+(target?'data-market-open-countdown="'+target.toISOString()+'"':'')+'>'+(target?countdown:'24/7*')+'</strong></div><div class="global-market-reason mt-3 rounded-lg border border-white/10 bg-white/[.025] px-3 py-2 text-[10px] sm:text-[11px] leading-relaxed text-gray-300"><span class="font-extrabold tracking-wider" style="color:var(--accent)">WHY / SCHEDULE · </span>'+c.reason+holidayName+holidayDetail+'</div><div class="mt-2 text-[10px] sm:text-xs text-gray-500">'+c.note+'</div>'+nextHolidayMarkup+'</div>';
       }).join('');
     }
 
