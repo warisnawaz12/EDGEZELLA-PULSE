@@ -3088,14 +3088,17 @@
         const after=candles.slice(latestConfirmation.confirmationIndex+1);
         const range=Math.max(swingHigh-swingLow,Math.abs(last.c)*0.0001);
         const tolerance=range*0.00015;
-        const retest=after.find(c=>latestConfirmation.dir==='BULLISH'
-          ?c.l<=latestConfirmation.level+tolerance&&c.c>latestConfirmation.level&&c.c>c.o
-          :c.h>=latestConfirmation.level-tolerance&&c.c<latestConfirmation.level&&c.c<c.o);
+        const latestAfter=after[after.length-1];
+        const latestIsRetest=!!latestAfter&&(latestConfirmation.dir==='BULLISH'
+          ?latestAfter.l<=latestConfirmation.level+tolerance&&latestAfter.c>latestConfirmation.level&&latestAfter.c>latestAfter.o
+          :latestAfter.h>=latestConfirmation.level-tolerance&&latestAfter.c<latestConfirmation.level&&latestAfter.c<latestAfter.o);
         const invalidated=latestConfirmation.dir==='BULLISH'
           ?last.c<latestConfirmation.level-tolerance
           :last.c>latestConfirmation.level+tolerance;
-        const latestIsRetest=!!retest&&retest.t===last.t;
-        entryState=latestIsRetest?'ENTRY_READY':invalidated?'INVALIDATED':retest?'RETEST_PASSED_WAITING':'WAITING_RETEST';
+        const earlierRetest=after.slice(0,-1).some(c=>latestConfirmation.dir==='BULLISH'
+          ?c.l<=latestConfirmation.level+tolerance&&c.c>latestConfirmation.level&&c.c>c.o
+          :c.h>=latestConfirmation.level-tolerance&&c.c<latestConfirmation.level&&c.c<c.o);
+        entryState=latestIsRetest?'ENTRY_READY':invalidated?'INVALIDATED':earlierRetest?'RETEST_PASSED_WAITING':'WAITING_RETEST';
         entryCandleTime=latestIsRetest?last.t:null;
       }
       const directionalConfirmation=latestConfirmation?{
@@ -3390,7 +3393,8 @@
       const bias=overall?.dir||'NO_DATA', raw=entry?.['5m']?.directionalConfirmation;
       if(bias!=='BULLISH'&&bias!=='BEARISH') return {status:'WAIT',dir:'NEUTRAL',title:bias==='NO_DATA'?'WAITING FOR VERIFIED DATA':'NEUTRAL BIAS · WAIT',detail:'No clear multi-timeframe direction. Wait for 1D / 1H / 5M alignment.'};
       const sweep=bias==='BULLISH'?'SSL':'BSL';
-      if(raw&&raw.dir===bias&&raw.confirmed){const isSweep=String(raw.source||'').includes('SWEEP');return {status:'CONFIRMED',dir:bias,title:(bias==='BULLISH'?'BUY':'SELL')+' SETUP CONFIRMED · WAIT FOR RETEST',detail:isSweep?(bias==='BULLISH'?'SSL swept and a completed 5M candle closed above the sweep high. Consider BUY only if the pullback holds above the confirmation level.':'BSL swept and a completed 5M candle closed below the sweep low. Consider SELL only if the pullback rejects below the confirmation level.'):(bias==='BULLISH'?'Bullish BOS/CHoCH confirmed. Wait for a retest that holds the broken level before considering BUY.':'Bearish BOS/CHoCH confirmed. Wait for a retest that rejects the broken level before considering SELL.')};}
+      if(raw&&raw.dir===bias&&raw.confirmed&&raw.entryState==='ENTRY_READY') return {status:'ENTRY',dir:bias,title:(bias==='BULLISH'?'✓ BUY NOW':'✓ SELL NOW')+' · 5M ENTRY CONFIRMED',detail:'The latest completed 5M candle retested and held/rejected the confirmed level. Entry trigger is active now; place risk-defined protection beyond the retest swing and do not chase if price has moved.'};
+      if(raw&&raw.dir===bias&&raw.confirmed){const isSweep=String(raw.source||'').includes('SWEEP');const detail=raw.entryState==='INVALIDATED'?'Price closed back through the confirmation level. Setup invalidated — no entry.':raw.entryState==='RETEST_PASSED_WAITING'?'Retest already happened; the latest candle is not the trigger. Do not chase — wait for a fresh setup.':isSweep?(bias==='BULLISH'?'SSL swept and a completed 5M candle closed above the sweep high. Wait for a completed retest candle to hold above the confirmation level before BUY.':'BSL swept and a completed 5M candle closed below the sweep low. Wait for a completed retest candle to reject below the confirmation level before SELL.'):(bias==='BULLISH'?'Bullish BOS/CHoCH confirmed. BUY only when a completed 5M retest candle holds the broken level.':'Bearish BOS/CHoCH confirmed. SELL only when a completed 5M retest candle rejects the broken level.');return {status:'CONFIRMED',dir:bias,title:raw.entryState==='INVALIDATED'?'SETUP INVALIDATED · NO ENTRY':'CONFIRMED · WAIT FOR RETEST',detail};}
       if(raw&&raw.dir===bias&&!raw.confirmed) return {status:'WATCH',dir:bias,title:sweep+' HUNTED · WAIT FOR '+(bias==='BULLISH'?'BUY':'SELL')+' CONFIRMATION',detail:bias==='BULLISH'?'Bullish bias is active. BUY confirmation only after a completed 5M candle closes above the SSL sweep candle high.':'Bearish bias is active. SELL confirmation only after a completed 5M candle closes below the BSL sweep candle low.'};
       if(raw&&raw.dir!=='NEUTRAL'&&raw.dir!==bias) return {status:'WAIT',dir:bias,title:bias+' BIAS · COUNTER-SIGNAL IGNORED',detail:'Latest 5M signal conflicts with higher-timeframe bias. Ignore the opposite-side signal and wait for '+(bias==='BULLISH'?'SSL / bullish structure confirmation.':'BSL / bearish structure confirmation.')};
       return {status:'WAIT',dir:bias,title:bias+' BIAS · WAIT FOR '+(bias==='BULLISH'?'BUY':'SELL')+' SETUP',detail:bias==='BULLISH'?'Only bullish setups are eligible. Wait for SSL + 5M bullish follow-through or bullish BOS/CHoCH, then a holding retest.':'Only bearish setups are eligible. Wait for BSL + 5M bearish follow-through or bearish BOS/CHoCH, then a rejecting retest.'};
