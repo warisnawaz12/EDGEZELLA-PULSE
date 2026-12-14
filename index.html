@@ -3132,6 +3132,7 @@
       const d1=entry?.['1d'],h1=entry?.['1h'],m5=entry?.['5m'];
       if(!d1&&!h1&&!m5)return {dir:'NO_DATA',label:'WAITING FOR VERIFIED DATA',pct:0,confs:'--',summary:'No verified completed-candle feed is available. No previous signal is being carried forward.'};
       const parts=[{d:d1,w:.45},{d:h1,w:.35},{d:m5,w:.20}].filter(x=>x.d);
+      if(parts.length<3)return {dir:'NO_DATA',label:'PARTIAL DATA · NO FINAL BIAS',pct:0,confs:parts.length+'/3 timeframes verified',summary:'A final multi-timeframe bias requires completed 1D, 1H and 5M candle data. Missing timeframes are not guessed.'};
       const weight=parts.reduce((a,x)=>a+x.w,0);
       const total=parts.reduce((a,x)=>a+x.d.score*x.w,0)/(weight||1);
       let dir='NEUTRAL',label='NEUTRAL / MIXED';
