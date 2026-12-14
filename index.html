@@ -1301,7 +1301,8 @@
             if (!Number.isFinite(price) || price<=0) throw new Error('BiQuote mid quote missing/invalid');
             const payload = await dayResponse.json();
             if (!Array.isArray(payload?.bars) || payload.symbol !== sym) throw new Error('BiQuote daily candles invalid');
-            const today = payload.bars.find(b => b && b.isOpen === true) || payload.bars[0];
+            const today = payload.bars.find(b => b && b.isOpen === true);
+            if (!today) throw new Error('No current open daily candle supplied by BiQuote');
             const open = Number(today?.open), high = Number(today?.high), low = Number(today?.low);
             if (![open,high,low].every(Number.isFinite) || open<=0 || high<low) throw new Error('Current daily OHLC bar unavailable');
             info.price = Number(price.toFixed(info.decimals));
@@ -3161,11 +3162,15 @@
       });
     }
 
+    let biasFetchInProgress = false;
     async function fetchAllBiasData(manual = false) {
+      if (biasFetchInProgress) return;
+      biasFetchInProgress = true;
       const statusEl=document.getElementById('bias-sync-status');
       if(statusEl)statusEl.textContent='↻ Checking completed live candles…';
       if(manual)mountTVTechnicalGauges();
       const syms=Object.keys(SYMBOLS);
+      try {
       await Promise.all(syms.map(async sym=>{
         try {
           const [c1d,c1h,c5m,health]=await Promise.all([
@@ -3176,17 +3181,17 @@
           const verified=[d1,h1,m5].filter(Boolean).length;
           let feedStatus=verified===3?'VERIFIED':verified>0?'PARTIAL':'UNAVAILABLE';
           let healthAge=null,feedSource=c1d?.feedSource||c1h?.feedSource||c5m?.feedSource||'No verified feed';
+          const now=Date.now();
+          const ageOf=(d,tfMs)=>d?.candleTime?Math.max(0,now-(d.candleTime+tfMs)):null;
+          const age5m=ageOf(m5,5*60*1000),age1h=ageOf(h1,60*60*1000),age1d=ageOf(d1,24*60*60*1000);
           if(sym==='BTCUSDT'||sym==='ETHUSDT'){
-            const lastClosed=m5?.candleTime;
-            healthAge=lastClosed?Math.max(0,Date.now()-(lastClosed+300000)):null;
-            if(!m5||healthAge==null||healthAge>12*60*1000)feedStatus='STALE';
+            healthAge=age5m;
+            if(!d1||!h1||!m5||age5m==null||age5m>12*60*1000||age1h==null||age1h>2*60*60*1000||age1d==null||age1d>36*60*60*1000)feedStatus='STALE';
           }else{
             healthAge=health?.age==null?null:health.age*1000;
-            const lastClosed=m5?.candleTime;
-            const candleAge=lastClosed?Math.max(0,Date.now()-(lastClosed+300000)):null;
             if(health?.state==='CLOSED')feedStatus='CLOSED';
             else if(health?.state!=='LIVE')feedStatus=health?.state||'UNAVAILABLE';
-            else if(candleAge==null||candleAge>12*60*1000)feedStatus='STALE';
+            else if(!d1||!h1||!m5||age5m==null||age5m>12*60*1000||age1h==null||age1h>2*60*60*1000||age1d==null||age1d>72*60*60*1000)feedStatus='STALE';
             if(health?.source)feedSource+=' · quote: '+health.source;
           }
           const feedReady=feedStatus==='VERIFIED';
@@ -3210,6 +3215,9 @@
       if(statusEl)statusEl.textContent=verified+'/'+syms.length+' live-verified · '+closed+' closed · '+stale+' stale · '+partial+' partial · not Exness-matched · refreshed '+new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
       renderBiasSection(false);
       if(manual)openToast('Market structure scan refreshed. Only verified completed candles are analyzed.');
+      } finally {
+        biasFetchInProgress = false;
+      }
     }
 
     function computeOverallBias(entry) {
