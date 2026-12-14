@@ -2987,11 +2987,21 @@
         const ph=pp.highs[pp.highs.length-1],pl=pp.lows[pp.lows.length-1];
         const bsl=ph&&bar.h>ph.price&&bar.c<ph.price;
         const ssl=pl&&bar.l<pl.price&&bar.c>pl.price;
-        if(bsl||ssl)sweepEvent={side:bsl&&ssl?'BOTH':bsl?'BSL':'SSL',high:ph?.price,low:pl?.price,time:bar.t};
+        if(bsl||ssl)sweepEvent={side:bsl&&ssl?'BOTH':bsl?'BSL':'SSL',high:ph?.price,low:pl?.price,time:bar.t,index:i,sweepHigh:bar.h,sweepLow:bar.l};
+      }
+      // A sweep is not a reversal signal by itself. Require a later completed
+      // candle to close beyond the sweep candle's opposite extreme.
+      if(sweepEvent&&sweepEvent.side!=='BOTH'){
+        const side=sweepEvent.side;
+        const confirmation=candles.slice(sweepEvent.index+1).find(bar=>
+          side==='BSL'?bar.c<sweepEvent.sweepLow:bar.c>sweepEvent.sweepHigh
+        );
+        sweepEvent.directionConfirmed=!!confirmation;
+        sweepEvent.confirmationTime=confirmation?.t||null;
       }
       let sweepNote='No confirmed sweep',sweepScore=0,liquiditySide='NONE',liquidityLevel=null;
-      if(sweepEvent?.side==='BSL'){sweepNote='BSL HUNTED · rejection confirmed';sweepScore=-1.1;liquiditySide='BSL';liquidityLevel=sweepEvent.high;}
-      else if(sweepEvent?.side==='SSL'){sweepNote='SSL HUNTED · reclaim confirmed';sweepScore=1.1;liquiditySide='SSL';liquidityLevel=sweepEvent.low;}
+      if(sweepEvent?.side==='BSL'){sweepNote='BSL HUNTED · '+(sweepEvent.directionConfirmed?'bearish follow-through confirmed':'bearish reaction possible · awaiting confirmation');sweepScore=sweepEvent.directionConfirmed?-1.1:0;liquiditySide='BSL';liquidityLevel=sweepEvent.high;}
+      else if(sweepEvent?.side==='SSL'){sweepNote='SSL HUNTED · '+(sweepEvent.directionConfirmed?'bullish follow-through confirmed':'bullish reaction possible · awaiting confirmation');sweepScore=sweepEvent.directionConfirmed?1.1:0;liquiditySide='SSL';liquidityLevel=sweepEvent.low;}
       else if(sweepEvent?.side==='BOTH')sweepNote='Both sides swept · conflicting';
 
       const swingHigh=Math.max(lastHigh.price,prevHigh.price);
@@ -3014,7 +3024,14 @@
       const equalLows=Math.abs(lastLow.price-prevLow.price)<=equalTolerance;
       if(equalHighs)events.push({type:'POOL',title:'EQUAL HIGHS · BSL POOL',detail:'Similar confirmed swing highs detected; liquidity may rest above',level:lastHigh.price,time:lastHigh.time,dir:'NEUTRAL'});
       if(equalLows)events.push({type:'POOL',title:'EQUAL LOWS · SSL POOL',detail:'Similar confirmed swing lows detected; liquidity may rest below',level:lastLow.price,time:lastLow.time,dir:'NEUTRAL'});
-      if(liquiditySide!=='NONE')events.push({type:'LIQUIDITY',title:liquiditySide+' LIQUIDITY HUNTED',detail:'Wick swept a previously confirmed swing level and closed back through it',level:liquidityLevel,time:sweepEvent.time,dir:liquiditySide==='SSL'?'BULLISH':'BEARISH'});
+      if(liquiditySide!=='NONE')events.push({
+        type:'LIQUIDITY',
+        title:liquiditySide+' HUNT · '+(sweepEvent.directionConfirmed?'DIRECTION CONFIRMED':'REACTION WATCH'),
+        detail:liquiditySide==='BSL'
+          ?(sweepEvent.directionConfirmed?'Buy-side liquidity was swept, then a later completed candle closed below the sweep candle low. Bearish continuation is possible; wait for a retest/entry trigger.':'Buy-side liquidity was swept. Price may react lower, but bearish direction is NOT confirmed yet. Wait for a completed candle to close below the sweep candle low.')
+          :(sweepEvent.directionConfirmed?'Sell-side liquidity was swept, then a later completed candle closed above the sweep candle high. Bullish continuation is possible; wait for a retest/entry trigger.':'Sell-side liquidity was swept. Price may react higher, but bullish direction is NOT confirmed yet. Wait for a completed candle to close above the sweep candle high.'),
+        level:liquidityLevel,time:sweepEvent.time,dir:sweepEvent.directionConfirmed?(liquiditySide==='SSL'?'BULLISH':'BEARISH'):'NEUTRAL'
+      });
       if(breakEvent)events.push({type:'STRUCTURE',title:paEvent.toUpperCase()+' CONFIRMED',detail:'Completed candle closed beyond a previously confirmed swing level',level:breakLvl,time:breakEvent.time,dir:breakEvent.direction});
       return {dir,label,score,ema20,ema50,rsi,macd,structure,paEvent,breakLvl,pHigh:lastHigh.price,pLow:lastLow.price,
         prevHigh:prevHigh.price,prevLow:prevLow.price,sweepNote,liquiditySide,liquidityLevel,zone,eq,swingHigh,swingLow,
