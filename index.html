@@ -3150,9 +3150,12 @@
             healthAge=lastClosed?Math.max(0,Date.now()-(lastClosed+300000)):null;
             if(!m5||healthAge==null||healthAge>12*60*1000)feedStatus='STALE';
           }else{
-            healthAge=health?.age??null;
+            healthAge=health?.age==null?null:health.age*1000;
+            const lastClosed=m5?.candleTime;
+            const candleAge=lastClosed?Math.max(0,Date.now()-(lastClosed+300000)):null;
             if(health?.state==='CLOSED')feedStatus='CLOSED';
             else if(health?.state!=='LIVE')feedStatus=health?.state||'UNAVAILABLE';
+            else if(candleAge==null||candleAge>12*60*1000)feedStatus='STALE';
             if(health?.source)feedSource+=' · quote: '+health.source;
           }
           const feedReady=feedStatus==='VERIFIED';
