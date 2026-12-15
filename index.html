@@ -361,21 +361,23 @@
     @media(prefers-reduced-motion:reduce){.global-market-card,.global-market-card::before{animation:none!important;transition:none!important}}
 
 
-    /* Terminal news panel stretches to use the full height of the alert row. */
-    .terminal-news-shell{display:flex;flex-direction:column;align-self:stretch;min-width:0;min-height:300px}
-    .terminal-news-frame{flex:1 1 auto;height:auto;min-height:230px;position:relative;background:radial-gradient(ellipse at 80% 50%,rgba(var(--accent-rgb),.12),transparent 58%),linear-gradient(115deg,rgba(255,255,255,.025),rgba(9,9,18,.96) 55%)}
-    .terminal-news-frame #terminal-upcoming-strip{min-height:100%;height:100%}
-    .terminal-news-frame #terminal-upcoming-strip>div{min-width:0;width:100%;max-width:100%;min-height:230px;height:100%;gap:clamp(12px,1.6vw,24px)!important;padding:clamp(16px,2vw,28px)!important;overflow:hidden}
-    .terminal-news-frame [data-news-countdown]{display:block;max-width:100%;font-size:clamp(2rem,3.6vw,3.35rem)!important;line-height:1.05!important;letter-spacing:-.045em!important;white-space:nowrap;font-variant-numeric:tabular-nums}
+    /* Compact, balanced terminal news panel with a prominent desktop countdown. */
+    .terminal-news-shell{display:flex;flex-direction:column;align-self:start;min-width:0;min-height:0;width:100%}
+    .terminal-news-frame{flex:0 0 auto;height:auto;min-height:190px;position:relative;background:radial-gradient(ellipse at 78% 50%,rgba(var(--accent-rgb),.15),transparent 58%),linear-gradient(115deg,rgba(255,255,255,.025),rgba(9,9,18,.96) 55%)}
+    .terminal-news-frame #terminal-upcoming-strip{min-height:190px;height:100%}
+    .terminal-news-frame #terminal-upcoming-strip>div{min-width:0;width:100%;max-width:100%;min-height:190px;height:100%;gap:clamp(12px,1.6vw,24px)!important;padding:clamp(16px,2vw,26px)!important;overflow:hidden}
+    .terminal-news-frame [data-news-countdown]{display:block;max-width:100%;font-size:clamp(2.6rem,4.8vw,4.1rem)!important;line-height:1.02!important;letter-spacing:-.05em!important;white-space:nowrap;font-variant-numeric:tabular-nums}
     .terminal-news-frame .font-black.leading-snug{font-size:clamp(1rem,1.8vw,1.3rem)!important;line-height:1.3!important;max-width:min(100%,760px)}
     .terminal-news-frame .text-\\[10px\\]{line-height:1.35}
-    .terminal-news-frame #terminal-upcoming-strip>div>div:last-child{min-width:clamp(190px,22vw,270px);padding-left:clamp(14px,2vw,28px)}
+    .terminal-news-frame #terminal-upcoming-strip>div>div:last-child{min-width:clamp(280px,30vw,390px);padding-left:clamp(18px,2.2vw,32px);align-items:center;text-align:center}
+    .terminal-news-frame #terminal-upcoming-strip>div>div:last-child>div:first-child{text-align:center}
     @media(max-width:640px){
-      .terminal-news-shell{min-height:260px}
+      .terminal-news-shell{min-height:0}
       .terminal-news-frame{min-height:205px}
       .terminal-news-frame #terminal-upcoming-strip>div{min-height:205px;gap:10px!important;padding:12px!important}
       .terminal-news-frame [data-news-countdown]{font-size:clamp(1.45rem,6.5vw,2.1rem)!important}
-      .terminal-news-frame #terminal-upcoming-strip>div>div:last-child{min-width:125px;padding-left:10px}
+      .terminal-news-frame #terminal-upcoming-strip>div>div:last-child{min-width:125px;padding-left:10px;align-items:flex-end;text-align:right}
+      .terminal-news-frame #terminal-upcoming-strip>div>div:last-child>div:first-child{text-align:right}
     }
 
   </style>
