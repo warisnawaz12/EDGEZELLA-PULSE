@@ -1708,7 +1708,7 @@
       }).filter(x=>x&&x.at>now).sort((a,b)=>a.at-b.at);
       const next=events[0]; if(!next)return null;
       const close=next.action==='CLOSE';
-      return {isOpen:!close,label:close?'NEXT OFFICIAL HOLIDAY CLOSE':'NEXT OFFICIAL REOPEN',target:next.at,status:close?'HOLIDAY CLOSE SCHEDULED':'HOLIDAY REOPEN SCHEDULED',closureType:close?'EXNESS PUBLISHED CLOSE':'EXNESS PUBLISHED REOPEN',detail:'Official Exness notice · '+next.instrument+'. Published UTC time converted to PKT.'};
+      return {isOpen:close,label:close?'NEXT OFFICIAL HOLIDAY CLOSE':'NEXT OFFICIAL REOPEN',target:next.at,status:close?'HOLIDAY CLOSE SCHEDULED':'HOLIDAY REOPEN SCHEDULED',closureType:close?'EXNESS PUBLISHED CLOSE':'EXNESS PUBLISHED REOPEN',detail:'Official Exness notice · '+next.instrument+'. Published UTC time converted to PKT.'};
     }
     function getBoardGoldEvent(now) {
       const p=getZonedParts(now,'America/New_York'),day=p.weekdayNum,mins=p.minutes;
