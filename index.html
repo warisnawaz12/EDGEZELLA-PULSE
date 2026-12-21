@@ -1811,7 +1811,7 @@
         const holidayName=ev?.holidayName?'<div class="mt-1 text-rose-200 font-bold">'+ev.holidayName+'</div>':'';
         const countdownLabel=target?(open?'LIVE CLOSING COUNTDOWN':'LIVE OPENING COUNTDOWN'):c.zone;
         const closureTag=ev?.closureType?'<div class="mt-1 text-[9px] font-extrabold tracking-wider '+(holidayClosed?'text-rose-300':weekendClosed?'text-sky-300':'text-amber-300')+'">'+ev.closureType+'</div>':'';
-        const nextHoliday= c.name==='US STOCKS' ? US_EQUITY_HOLIDAYS.filter(h=>h.date>ny.iso).sort((a,b)=>a.date.localeCompare(b.date))[0] : null;
+        const nextHoliday= c.name!=='CRYPTO' ? US_EQUITY_HOLIDAYS.filter(h=>h.date>ny.iso).sort((a,b)=>a.date.localeCompare(b.date))[0] : null;
         let nextHolidayMarkup='';
         if(nextHoliday){
           const [hy,hm,hd]=nextHoliday.date.split('-').map(Number);
