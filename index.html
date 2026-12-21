@@ -1695,6 +1695,21 @@
       }
       return null;
     }
+    function getBoardExnessPublishedEvent(symbol, now) {
+      const patterns = { XAUUSD:/\\bXAU(?:USD)?\\b|GOLD/i, EURUSD:/EURUSD|FOREX|FX PAIRS/i };
+      const pattern=patterns[symbol];
+      if(!pattern || !Array.isArray(EXNESS_HOLIDAY_CHANGES)) return null;
+      const events=EXNESS_HOLIDAY_CHANGES.filter(row=>pattern.test(String(row.instrument||'')) && /^(CLOSE|OPEN)$/i.test(String(row.action||'')) && row.date && row.timeUtc).map(row=>{
+        const m=String(row.timeUtc).match(/\\b(\\d{1,2}):(\\d{2})(?::(\\d{2}))?/);
+        if(!m)return null;
+        const [y,mo,d]=row.date.split('-').map(Number);
+        const at=new Date(Date.UTC(y,mo-1,d,Number(m[1]),Number(m[2]),Number(m[3]||0)));
+        return Number.isFinite(at.getTime())?{at,action:String(row.action).toUpperCase(),instrument:row.instrument}:null;
+      }).filter(x=>x&&x.at>now).sort((a,b)=>a.at-b.at);
+      const next=events[0]; if(!next)return null;
+      const close=next.action==='CLOSE';
+      return {isOpen:!close,label:close?'NEXT OFFICIAL HOLIDAY CLOSE':'NEXT OFFICIAL REOPEN',target:next.at,status:close?'HOLIDAY CLOSE SCHEDULED':'HOLIDAY REOPEN SCHEDULED',closureType:close?'EXNESS PUBLISHED CLOSE':'EXNESS PUBLISHED REOPEN',detail:'Official Exness notice · '+next.instrument+'. Published UTC time converted to PKT.'};
+    }
     function getBoardGoldEvent(now) {
       const p=getZonedParts(now,'America/New_York'),day=p.weekdayNum,mins=p.minutes;
       const weeklyOpen=18*60+5, weeklyClose=16*60+58;
@@ -1779,12 +1794,14 @@
       ];
       el.innerHTML=cards.map(c=>{
         const live=c.name==='CRYPTO';
-        const ev=c.name==='GOLD · XAUUSD'?gold:c.event;
-        const open=live?true:(c.name==='GOLD · XAUUSD'?gold.open:c.event?.isOpen);
+        const exnessSymbol=c.name==='FOREX PAIRS'?'EURUSD':c.name==='GOLD · XAUUSD'?'XAUUSD':null;
+        const publishedEvent=exnessSymbol?getBoardExnessPublishedEvent(exnessSymbol,now):null;
+        const ev=publishedEvent || (c.name==='GOLD · XAUUSD'?gold:c.event);
+        const open=live?true:(publishedEvent?publishedEvent.isOpen:(c.name==='GOLD · XAUUSD'?gold.open:c.event?.isOpen));
         const early=!!(ev?.status==='EARLY CLOSE' || ev?.label?.includes('EARLY CLOSE'));
         const holidayClosed=!!(ev?.status==='HOLIDAY CLOSED');
         const weekendClosed=!!(ev?.status==='WEEKEND CLOSED');
-        const status=live?'OPEN 24/7':holidayClosed?'HOLIDAY CLOSED':weekendClosed?'WEEKEND CLOSED':early?(open?'EARLY CLOSE':'EARLY CLOSE TODAY'):open?'OPEN':'CLOSED';
+        const status=live?'OPEN 24/7':publishedEvent?(publishedEvent.isOpen?'OPEN · EXNESS NOTICE':'CLOSED · EXNESS NOTICE'):holidayClosed?'HOLIDAY CLOSED':weekendClosed?'WEEKEND CLOSED':early?(open?'EARLY CLOSE':'EARLY CLOSE TODAY'):open?'OPEN':'CLOSED';
         const stateClass=holidayClosed?'status-holiday':weekendClosed?'status-closed':early?'status-early':open?'status-open':'status-closed';
         const target=ev?.target;
         const eventLabel=live?'NO SCHEDULED MARKET CLOSE':ev?.label||'SCHEDULE CHECK';
