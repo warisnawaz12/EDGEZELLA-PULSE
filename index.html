@@ -1819,7 +1819,7 @@
           let holidayAt;
           let holidayAction;
           if(isEarly){
-            const match=String(nextHoliday.closeEt||'1:00 PM').match(/(\\d{1,2}):(\\d{2})\\s*(AM|PM)/i);
+            const match=String(nextHoliday.closeEt||'1:00 PM').match(/(\d{1,2}):(\d{2})\s*(AM|PM)/i);
             let hh=match?Number(match[1])%12:13, mm=match?Number(match[2]):0;
             if(match&&match[3].toUpperCase()==='PM')hh+=12;
             holidayAt=zonedWallToUtc(hy,hm,hd,hh,mm,'America/New_York');
