@@ -1696,11 +1696,11 @@
       return null;
     }
     function getBoardExnessPublishedEvent(symbol, now) {
-      const patterns = { XAUUSD:/\\bXAU(?:USD)?\\b|GOLD/i, EURUSD:/EURUSD|FOREX|FX PAIRS/i };
+      const patterns = { XAUUSD:/\bXAU(?:USD)?\b|GOLD/i, EURUSD:/EURUSD|FOREX|FX PAIRS/i };
       const pattern=patterns[symbol];
       if(!pattern || !Array.isArray(EXNESS_HOLIDAY_CHANGES)) return null;
       const events=EXNESS_HOLIDAY_CHANGES.filter(row=>pattern.test(String(row.instrument||'')) && /^(CLOSE|OPEN)$/i.test(String(row.action||'')) && row.date && row.timeUtc).map(row=>{
-        const m=String(row.timeUtc).match(/\\b(\\d{1,2}):(\\d{2})(?::(\\d{2}))?/);
+        const m=String(row.timeUtc).match(/\b(\d{1,2}):(\d{2})(?::(\d{2}))?/);
         if(!m)return null;
         const [y,mo,d]=row.date.split('-').map(Number);
         const at=new Date(Date.UTC(y,mo-1,d,Number(m[1]),Number(m[2]),Number(m[3]||0)));
