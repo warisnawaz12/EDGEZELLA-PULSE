@@ -1700,8 +1700,8 @@
     function getBoardExnessPublishedEvent(symbol, now) {
       const patterns = {
         XAUUSD:/\bXAU(?:USD)?\b|\bXAG(?:USD)?\b|GOLD|SILVER|METALS?/i,
-        EURUSD:/\\bFX\\b|EURUSD|GBPUSD|FOREX|FX PAIRS|CURRENCY PAIRS/i,
-        USINDEX:/\\bUSTEC\\b|\\bUS30\\b/i,
+        EURUSD:/\bFX\b|EURUSD|GBPUSD|FOREX|FX PAIRS|CURRENCY PAIRS/i,
+        USINDEX:/\bUSTEC\b|\bUS30\b/i,
         USOIL:/USOIL|US OIL|WTI|CRUDE OIL/i
       };
       const pattern=patterns[symbol];
