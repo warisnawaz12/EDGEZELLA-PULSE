@@ -1700,8 +1700,8 @@
     function getBoardExnessPublishedEvent(symbol, now) {
       const patterns = {
         XAUUSD:/\bXAU(?:USD)?\b|\bXAG(?:USD)?\b|GOLD|SILVER|METALS?/i,
-        EURUSD:/EURUSD|GBPUSD|FOREX|FX PAIRS|CURRENCY PAIRS/i,
-        USINDEX:/USTEC|US30|US100|US500|NAS100|NASDAQ|DOW JONES|US INDEX|US INDICES/i,
+        EURUSD:/\\bFX\\b|EURUSD|GBPUSD|FOREX|FX PAIRS|CURRENCY PAIRS/i,
+        USINDEX:/\\bUSTEC\\b|\\bUS30\\b/i,
         USOIL:/USOIL|US OIL|WTI|CRUDE OIL/i
       };
       const pattern=patterns[symbol];
@@ -1808,57 +1808,32 @@
 
     function renderGlobalMarketBoard(){
       const el=document.getElementById('global-market-board');if(!el)return;
-      const now=new Date(),ny=getZonedParts(now,'America/New_York'),holiday=US_EQUITY_HOLIDAYS.find(h=>h.date===ny.iso);
+      const now=new Date();
       const fx=getBoardNextWeekdayEvent('America/New_York',0,17*60+5,5,16*60+59,now);
       const gold=getBoardGoldEvent(now);
       const stocks=getBoardStockEvent(now,US_EQUITY_HOLIDAYS);
       const cards=[
-        {name:'FOREX PAIRS',title:'FOREX PAIRS',symbol:'Existing forex instruments',event:fx,zone:'NEW YORK SESSION',note:'Weekly · Sun–Fri',reason:fx?.isOpen?'Forex trading session is active. The weekly market close is approaching; broker-specific rollover pauses may still apply.':'Forex is closed for the weekly weekend break. The countdown shows the next scheduled weekly reopen.'},
-        {name:'GOLD · XAUUSD',title:'METALS',symbol:'GOLD · XAUUSD',event:gold,zone:'EXNESS METALS HOURS',note:'Daily maintenance + weekend break',reason:gold?.open?'Gold is trading now. Exness schedules a short daily maintenance pause and a separate weekend closure.':'Gold is temporarily unavailable during its '+(gold?.status==='DAILY BREAK'?'scheduled daily maintenance break':'weekly weekend closure')+'. The countdown shows the next scheduled reopen.'},
-        {name:'US STOCKS',title:'US MARKETS',symbol:'USTEC · US30 · US index CFDs',event:stocks,zone:'US CASH SESSION REFERENCE',note:holiday?.name||'Mon–Fri · exchange holidays apply',reason:stocks?.isOpen?(stocks.status==='EARLY CLOSE'?'The US cash-equity session is in a shortened session today. USTEC/US30 CFD hours can differ; check the broker schedule.':'NYSE/Nasdaq cash session is open. USTEC/US30 are US index CFDs and their exact trading hours follow the broker schedule.'):'The NYSE/Nasdaq cash-equity session is currently closed. USTEC/US30 CFD availability can differ and follows the broker schedule; weekends and exchange holidays may affect liquidity.'},
-        {name:'CRYPTO',title:'CRYPTO',symbol:'BTC · ETH',event:null,zone:'24 / 7 MARKET',note:'Broker maintenance / symbol exceptions may apply',reason:'Crypto markets generally trade 24/7. Your broker or individual symbol may still have maintenance or service interruptions.'}
+        {key:'USINDEX',title:'US MARKET',symbols:'USTEC · US30',fallback:stocks},
+        {key:'XAUUSD',title:'GOLD',symbols:'XAUUSD',fallback:gold},
+        {key:'EURUSD',title:'FOREX PAIRS',symbols:'FOREX',fallback:fx},
+        {key:'CRYPTO',title:'CRYPTO',symbols:'BTC · ETH'}
       ];
       el.innerHTML=cards.map(c=>{
-        const live=c.name==='CRYPTO';
-        const exnessSymbol=c.name==='FOREX PAIRS'?'EURUSD':c.name==='GOLD · XAUUSD'?'XAUUSD':c.name==='US STOCKS'?'USINDEX':null;
-        const publishedEvent=exnessSymbol?getBoardExnessPublishedEvent(exnessSymbol,now):null;
-        const ev=publishedEvent || (c.name==='GOLD · XAUUSD'?gold:c.event);
-        const open=live?true:(publishedEvent?publishedEvent.isOpen:(c.name==='GOLD · XAUUSD'?gold.open:c.event?.isOpen));
-        const early=!!(ev?.status==='EARLY CLOSE' || ev?.label?.includes('EARLY CLOSE') || (publishedEvent&&publishedEvent.isOpen&&publishedEvent.label.includes('HOLIDAY CLOSE')));
-        const holidayClosed=!!(ev?.status==='HOLIDAY CLOSED');
-        const weekendClosed=!!(ev?.status==='WEEKEND CLOSED');
-        const status=live?'OPEN 24/7':publishedEvent?(publishedEvent.isOpen?(publishedEvent.label.includes('HOLIDAY CLOSE')?'OPEN · HOLIDAY CLOSE SCHEDULED':'OPEN · EXNESS NOTICE'):(publishedEvent.label.includes('REOPEN')?'CLOSED · REOPEN SCHEDULED':'CLOSED · EXNESS NOTICE')):holidayClosed?'HOLIDAY CLOSED':weekendClosed?'WEEKEND CLOSED':early?(open?'EARLY CLOSE':'EARLY CLOSE TODAY'):open?'OPEN':'CLOSED';
-        const stateClass=holidayClosed?'status-holiday':weekendClosed?'status-closed':early?'status-early':open?'status-open':'status-closed';
-        const target=ev?.target;
-        const eventLabel=live?'NO SCHEDULED MARKET CLOSE':ev?.label||'SCHEDULE CHECK';
-        const eventTime=target?formatPkt(target):live?'24 hours · 7 days':'Schedule unavailable';
-        const countdown=target?formatNewsCountdown(target.toISOString()):'—';
-        const holidayDetail=ev?.detail?'<div class="mt-1 text-amber-200">'+ev.detail+'</div>':'';
-        const holidayName=ev?.holidayName?'<div class="mt-1 text-rose-200 font-bold">'+ev.holidayName+'</div>':'';
-        const countdownLabel=target?(open?'LIVE CLOSING COUNTDOWN':'LIVE OPENING COUNTDOWN'):c.zone;
-        const closureTag=ev?.closureType?'<div class="mt-1 text-[9px] font-extrabold tracking-wider '+(holidayClosed?'text-rose-300':weekendClosed?'text-sky-300':'text-amber-300')+'">'+ev.closureType+'</div>':'';
-        const nextHoliday= c.name!=='CRYPTO' ? US_EQUITY_HOLIDAYS.filter(h=>h.date>ny.iso).sort((a,b)=>a.date.localeCompare(b.date))[0] : null;
-        let nextHolidayMarkup='';
-        if(nextHoliday){
-          const [hy,hm,hd]=nextHoliday.date.split('-').map(Number);
-          const isEarly=(String(nextHoliday.status||'').toUpperCase().includes('EARLY')||!!nextHoliday.closeEt);
-          let holidayAt;
-          let holidayAction;
-          if(isEarly){
-            const match=String(nextHoliday.closeEt||'1:00 PM').match(/(\d{1,2}):(\d{2})\s*(AM|PM)/i);
-            let hh=match?Number(match[1])%12:13, mm=match?Number(match[2]):0;
-            if(match&&match[3].toUpperCase()==='PM')hh+=12;
-            holidayAt=zonedWallToUtc(hy,hm,hd,hh,mm,'America/New_York');
-            holidayAction='EARLY CLOSE · '+(nextHoliday.closeEt||'1:00 PM')+' ET';
-          } else {
-            holidayAt=zonedWallToUtc(hy,hm,hd,9,30,'America/New_York');
-            holidayAction='FULL CLOSURE · CASH SESSION';
-          }
-          const holidayIso=holidayAt.toISOString();
-          nextHolidayMarkup='<div class="mt-2 border-t border-white/10 pt-2"><div class="flex items-start justify-between gap-2"><span class="min-w-0 text-[9px] font-bold text-amber-200">NEXT US EXCHANGE HOLIDAY · '+nextHoliday.name+' · '+nextHoliday.date+'</span><span class="shrink-0 text-[8px] font-black text-amber-300">'+holidayAction+'</span></div><div class="mt-1 flex items-center justify-between gap-2"><span class="text-[9px] text-gray-500">'+(isEarly?'TIME UNTIL SCHEDULED EARLY CLOSE':'TIME UNTIL HOLIDAY SESSION')+'</span><strong class="shrink-0 font-mono text-[10px] text-amber-300" data-market-open-countdown="'+holidayIso+'">'+formatNewsCountdown(holidayIso)+'</strong></div></div>';
+        if(c.key==='CRYPTO'){
+          return '<div class="global-market-card status-open rounded-xl border bg-[#090912] p-4 sm:p-5 min-w-0"><div class="flex items-center justify-between gap-2"><span class="text-[11px] font-black tracking-wider text-white">CRYPTO</span><span class="global-market-status">OPEN 24/7</span></div><div class="mt-1 text-[10px] text-gray-500">BTC · ETH</div><div class="mt-3 text-[11px] font-extrabold tracking-wider text-emerald-400">NO SCHEDULED CLOSURE</div><div class="mt-1 text-lg font-black text-white">24 hours · 7 days</div></div>';
         }
-        const brokerHolidayNotice=(exnessSymbol&&!publishedEvent&&nextHoliday)?'<div class="mt-2 rounded-lg border border-amber-400/15 bg-amber-400/[.035] px-2.5 py-2 text-[9px] leading-relaxed text-amber-100/80">US exchange holiday is approaching. No matching Exness '+(exnessSymbol==='XAUUSD'?'Gold':'Forex')+' holiday close/reopen time is published in the current feed, so this card keeps its normal instrument schedule and does not assume a closure.</div>':'';
-        return '<div class="global-market-card '+stateClass+' rounded-xl border bg-[#090912] p-4 sm:p-5 min-w-0"><div class="flex items-center justify-between gap-2"><span class="text-[10px] font-black tracking-[.12em] text-white">'+(c.title||c.name)+'</span><span class="global-market-status">'+status+'</span></div><div class="mt-1 text-[9px] text-gray-500">'+c.symbol+'</div>'+closureTag+'<div class="mt-3 text-[10px] sm:text-xs font-extrabold tracking-[.13em]" style="color:var(--accent)">'+eventLabel+'</div><div class="mt-1 text-base sm:text-lg font-black text-white">'+eventTime+'</div><div class="mt-1 flex items-center justify-between gap-2"><span class="text-[10px] sm:text-xs text-gray-400">'+countdownLabel+'</span><strong class="global-market-countdown font-mono font-black" style="color:var(--accent)" '+(target?'data-market-open-countdown="'+target.toISOString()+'"':'')+'>'+(target?countdown:'24/7*')+'</strong></div><div class="global-market-reason mt-3 rounded-lg border border-white/10 bg-white/[.025] px-3 py-2 text-[10px] sm:text-[11px] leading-relaxed text-gray-300"><span class="font-extrabold tracking-wider" style="color:var(--accent)">WHY / SCHEDULE · </span>'+c.reason+holidayName+holidayDetail+'</div><div class="mt-2 text-[10px] sm:text-xs text-gray-500">'+c.note+'</div>'+brokerHolidayNotice+nextHolidayMarkup+'</div>';
+        const published=getBoardExnessPublishedEvent(c.key,now);
+        const ev=published||c.fallback;
+        const open=published?published.isOpen:(c.key==='XAUUSD'?!!ev?.open:!!ev?.isOpen);
+        const target=ev?.target||ev?.nextOpenAt||null;
+        const isHoliday=!!published;
+        const isEarly=!!(published&&published.isOpen&&published.label.includes('HOLIDAY CLOSE'));
+        const status=open?(isHoliday?(isEarly?'OPEN · EARLY CLOSE SCHEDULED':'OPEN · CLOSE SCHEDULED'):'OPEN'):(isHoliday?'CLOSED · HOLIDAY':'CLOSED');
+        const title=target?(open?(isEarly?'EARLY CLOSE IN':'CLOSE IN'):'REOPENS IN'):(open?'OPEN':'CLOSED');
+        const countdown=target?formatNewsCountdown(target.toISOString()):'Schedule unavailable';
+        const when=target?formatPkt(target):'';
+        const stateClass=open?(isEarly?'status-early':'status-open'):'status-closed';
+        return '<div class="global-market-card '+stateClass+' rounded-xl border bg-[#090912] p-4 sm:p-5 min-w-0 transition-all duration-500"><div class="flex items-center justify-between gap-2"><span class="text-[11px] font-black tracking-wider text-white">'+c.title+'</span><span class="global-market-status">'+status+'</span></div><div class="mt-1 text-[10px] text-gray-500">'+c.symbols+'</div><div class="mt-3 text-[11px] font-extrabold tracking-wider" style="color:var(--accent)">'+title+'</div><div class="mt-1 text-lg font-black text-white">'+(when||'—')+'</div><div class="mt-1 flex items-center justify-between gap-2"><span class="text-[10px] text-gray-400">'+(target?(open?'LIVE CLOSING COUNTDOWN':'LIVE OPENING COUNTDOWN'):'LIVE STATUS')+'</span><strong class="global-market-countdown font-mono font-black" style="color:var(--accent)">'+(target?countdown:(open?'OPEN':'CLOSED'))+'</strong></div>'+(isHoliday?'<div class="mt-2 text-[9px] text-amber-200">'+(isEarly?'Early close scheduled':'Official holiday schedule')+'</div>':'')+'</div>';
       }).join('');
     }
 
