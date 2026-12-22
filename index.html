@@ -138,7 +138,9 @@
     .market-status-detail { color:#a1a1aa; font-size:10px; line-height:1.45; }
     .market-status-badge { display:inline-flex; align-items:center; gap:7px; white-space:nowrap; border:1px solid currentColor; border-radius:999px; padding:5px 9px; font-size:9px; font-weight:900; letter-spacing:.07em; background:rgba(0,0,0,.22); }
     .market-status-kicker { color:#858b98; font-size:9px; font-weight:800; letter-spacing:.13em; text-transform:uppercase; }
-    .holiday-countdown-panel { background:linear-gradient(135deg,rgba(var(--accent-rgb),.08),rgba(8,10,18,.72)); border-color:rgba(var(--accent-rgb),.24); }
+    .holiday-countdown-panel { background:linear-gradient(135deg,rgba(var(--accent-rgb),.08),rgba(8,10,18,.72)); border-color:rgba(var(--accent-rgb),.24); animation:holidayScheduleGlow 3.6s ease-in-out infinite; }
+    @keyframes holidayScheduleGlow { 0%,100% { box-shadow:0 0 0 1px rgba(var(--accent-rgb),.05),0 0 12px rgba(var(--accent-rgb),.04); } 50% { box-shadow:0 0 0 1px rgba(var(--accent-rgb),.14),0 0 22px rgba(var(--accent-rgb),.12); } }
+    @media(prefers-reduced-motion:reduce){.holiday-countdown-panel{animation:none}}
      .holiday-countdown-panel .market-status-kicker { font-family:'Plus Jakarta Sans','Inter',sans-serif; letter-spacing:.09em; }
      .holiday-countdown-panel [data-holiday-countdown] { font-family:'JetBrains Mono',ui-monospace,monospace; font-variant-numeric:tabular-nums; letter-spacing:-.035em; }
      .holiday-countdown-row { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; padding:7px 0; border-bottom:1px solid rgba(255,255,255,.06); font-size:10px; color:#cbd5e1; }
@@ -2060,6 +2062,7 @@
       const exnessNotice = document.getElementById('exness-holiday-notice');
       if (exnessNotice) exnessNotice.textContent = 'Exness feed: '+(HOLIDAY_SOURCE_STATUS.exness || 'CHECKING')+' · '+(HOLIDAY_SOURCE_STATUS.exnessUpdated ? 'Article updated '+HOLIDAY_SOURCE_STATUS.exnessUpdated : 'Waiting for published instrument schedule');
       renderSelectedMarketStatus();
+      renderGlobalMarketBoard();
     }
 
     // ==================== LIVE UPCOMING NEWS WIDGET ====================
