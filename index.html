@@ -1961,7 +1961,7 @@
       const holidayBreakdown = '';
       const card = document.getElementById('holiday-alert-card');
       const pktParts = getZonedParts(now,'Asia/Karachi');
-      const trackedInstrumentPattern = /\\bFX\\b|EURUSD|GBPUSD|FOREX|FX PAIRS|CURRENCY PAIRS|XAU|GOLD|METALS?|\\bUS30\\b|\\bUSTEC\\b/i;
+      const trackedInstrumentPattern = /\bFX\b|EURUSD|GBPUSD|FOREX|FX PAIRS|CURRENCY PAIRS|XAU|GOLD|METALS?|\bUS30\b|\bUSTEC\b/i;
       const trackedExnessChanges = EXNESS_HOLIDAY_CHANGES.filter(item=>trackedInstrumentPattern.test(String(item.instrument||'')));
       const exnessDates = [...new Set(trackedExnessChanges.map(item=>item.date).filter(Boolean))];
       const holidayCandidates = [
@@ -1996,7 +1996,7 @@
           const value=String(instrument||'');
           if(/XAU|GOLD|METALS?/i.test(value))return 'METALS · GOLD / XAUUSD';
           if(/EURUSD|GBPUSD|FOREX|FX PAIRS|CURRENCY PAIRS/i.test(value))return 'FOREX PAIRS';
-          if(/\\bUS30\\b|\\bUSTEC\\b/i.test(value))return 'US MARKET · USTEC / US30';
+          if(/\bUS30\b|\bUSTEC\b/i.test(value))return 'US MARKET · USTEC / US30';
           return 'UNMAPPED INSTRUMENT';
         };
         const exRows = nextHoliday.exness.length ? nextHoliday.exness.map(item => {
@@ -2007,7 +2007,7 @@
         }).join('') : '<div class="holiday-countdown-row"><span>Selected markets</span><strong>NO PUBLISHED CHANGE</strong></div>';
         const forexRows=nextHoliday.exness.filter(item=>/EURUSD|GBPUSD|FOREX|FX PAIRS|CURRENCY PAIRS/i.test(String(item.instrument||'')));
         const metalsRows=nextHoliday.exness.filter(item=>/XAU|GOLD|METALS?/i.test(String(item.instrument||'')));
-        const indexRows=nextHoliday.exness.filter(item=>/\\bUS30\\b|\\bUSTEC\\b/i.test(String(item.instrument||'')));
+        const indexRows=nextHoliday.exness.filter(item=>/\bUS30\b|\bUSTEC\b/i.test(String(item.instrument||'')));
         const forexStatus=forexRows.length?forexRows.map(item=>item.action+' '+(item.timeUtc||'time pending')+' UTC') .join(' · '):'No Forex-specific Exness change published for this date';
         const metalsStatus=metalsRows.length?metalsRows.map(item=>item.action+' '+(item.timeUtc||'time pending')+' UTC').join(' · '):'No Metals-specific Exness change published for this date';
         const indexStatus=indexRows.length?indexRows.map(item=>item.action+' '+(item.timeUtc||'time pending')+' UTC').join(' · '):'No USTEC / US30-specific Exness change published for this date';
