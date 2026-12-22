@@ -1833,7 +1833,7 @@
         const countdown=target?formatNewsCountdown(target.toISOString()):'Schedule unavailable';
         const when=target?formatPkt(target):'';
         const stateClass=open?(isEarly?'status-early':'status-open'):'status-closed';
-        return '<div class="global-market-card '+stateClass+' rounded-xl border bg-[#090912] p-4 sm:p-5 min-w-0 transition-all duration-500"><div class="flex items-center justify-between gap-2"><span class="text-[11px] font-black tracking-wider text-white">'+c.title+'</span><span class="global-market-status">'+status+'</span></div><div class="mt-1 text-[10px] text-gray-500">'+c.symbols+'</div><div class="mt-3 text-[11px] font-extrabold tracking-wider" style="color:var(--accent)">'+title+'</div><div class="mt-1 text-lg font-black text-white">'+(when||'—')+'</div><div class="mt-1 flex items-center justify-between gap-2"><span class="text-[10px] text-gray-400">'+(target?(open?'LIVE CLOSING COUNTDOWN':'LIVE OPENING COUNTDOWN'):'LIVE STATUS')+'</span><strong class="global-market-countdown font-mono font-black" style="color:var(--accent)">'+(target?countdown:(open?'OPEN':'CLOSED'))+'</strong></div>'+(isHoliday?'<div class="mt-2 text-[9px] text-amber-200">'+(isEarly?'Early close scheduled':'Official holiday schedule')+'</div>':'')+'</div>';
+        return '<div class="global-market-card '+stateClass+' rounded-xl border bg-[#090912] p-4 sm:p-5 min-w-0 transition-all duration-500"><div class="flex items-center justify-between gap-2"><span class="text-[11px] font-black tracking-wider text-white">'+c.title+'</span><span class="global-market-status">'+status+'</span></div><div class="mt-1 text-[10px] text-gray-500">'+c.symbols+'</div><div class="mt-3 text-[11px] font-extrabold tracking-wider" style="color:var(--accent)">'+title+'</div><div class="mt-1 text-lg font-black text-white">'+(when||'—')+'</div><div class="mt-1 flex items-center justify-between gap-2"><span class="text-[10px] text-gray-400">'+(target?(open?'LIVE CLOSING COUNTDOWN':'LIVE OPENING COUNTDOWN'):'LIVE STATUS')+'</span><strong class="global-market-countdown font-mono font-black" style="color:var(--accent)" '+(target?'data-market-open-countdown="'+target.toISOString()+'"':'')+'>'+(target?countdown:(open?'OPEN':'CLOSED'))+'</strong></div>'+(isHoliday?'<div class="mt-2 text-[9px] text-amber-200">'+(isEarly?'Early close scheduled':'Official holiday schedule')+'</div>':'')+'</div>';
       }).join('');
     }
 
@@ -1961,7 +1961,7 @@
       const holidayBreakdown = '';
       const card = document.getElementById('holiday-alert-card');
       const pktParts = getZonedParts(now,'Asia/Karachi');
-      const trackedInstrumentPattern = /EURUSD|GBPUSD|FOREX|FX PAIRS|CURRENCY PAIRS|XAU|GOLD|METALS?|US30|USTEC|US100|NAS100|NASDAQ|DOW JONES/i;
+      const trackedInstrumentPattern = /\\bFX\\b|EURUSD|GBPUSD|FOREX|FX PAIRS|CURRENCY PAIRS|XAU|GOLD|METALS?|\\bUS30\\b|\\bUSTEC\\b/i;
       const trackedExnessChanges = EXNESS_HOLIDAY_CHANGES.filter(item=>trackedInstrumentPattern.test(String(item.instrument||'')));
       const exnessDates = [...new Set(trackedExnessChanges.map(item=>item.date).filter(Boolean))];
       const holidayCandidates = [
@@ -1996,7 +1996,7 @@
           const value=String(instrument||'');
           if(/XAU|GOLD|METALS?/i.test(value))return 'METALS · GOLD / XAUUSD';
           if(/EURUSD|GBPUSD|FOREX|FX PAIRS|CURRENCY PAIRS/i.test(value))return 'FOREX PAIRS';
-          if(/US30|USTEC|US100|NAS100|NASDAQ|DOW JONES/i.test(value))return 'US INDICES · USTEC / US30';
+          if(/\\bUS30\\b|\\bUSTEC\\b/i.test(value))return 'US MARKET · USTEC / US30';
           return 'UNMAPPED INSTRUMENT';
         };
         const exRows = nextHoliday.exness.length ? nextHoliday.exness.map(item => {
@@ -2007,7 +2007,7 @@
         }).join('') : '<div class="holiday-countdown-row"><span>Selected markets</span><strong>NO PUBLISHED CHANGE</strong></div>';
         const forexRows=nextHoliday.exness.filter(item=>/EURUSD|GBPUSD|FOREX|FX PAIRS|CURRENCY PAIRS/i.test(String(item.instrument||'')));
         const metalsRows=nextHoliday.exness.filter(item=>/XAU|GOLD|METALS?/i.test(String(item.instrument||'')));
-        const indexRows=nextHoliday.exness.filter(item=>/US30|USTEC|US100|NAS100|NASDAQ|DOW JONES/i.test(String(item.instrument||'')));
+        const indexRows=nextHoliday.exness.filter(item=>/\\bUS30\\b|\\bUSTEC\\b/i.test(String(item.instrument||'')));
         const forexStatus=forexRows.length?forexRows.map(item=>item.action+' '+(item.timeUtc||'time pending')+' UTC') .join(' · '):'No Forex-specific Exness change published for this date';
         const metalsStatus=metalsRows.length?metalsRows.map(item=>item.action+' '+(item.timeUtc||'time pending')+' UTC').join(' · '):'No Metals-specific Exness change published for this date';
         const indexStatus=indexRows.length?indexRows.map(item=>item.action+' '+(item.timeUtc||'time pending')+' UTC').join(' · '):'No USTEC / US30-specific Exness change published for this date';
