@@ -1832,8 +1832,10 @@
         const title=target?(open?(isEarly?'EARLY CLOSE IN':'CLOSE IN'):'REOPENS IN'):(open?'OPEN':'CLOSED');
         const countdown=target?formatNewsCountdown(target.toISOString()):'Schedule unavailable';
         const when=target?formatPkt(target):'';
-        const stateClass=open?(isEarly?'status-early':'status-open'):'status-closed';
-        return '<div class="global-market-card '+stateClass+' rounded-xl border bg-[#090912] p-4 sm:p-5 min-w-0 transition-all duration-500"><div class="flex items-center justify-between gap-2"><span class="text-[11px] font-black tracking-wider text-white">'+c.title+'</span><span class="global-market-status">'+status+'</span></div><div class="mt-1 text-[10px] text-gray-500">'+c.symbols+'</div><div class="mt-3 text-[11px] font-extrabold tracking-wider" style="color:var(--accent)">'+title+'</div><div class="mt-1 text-lg font-black text-white">'+(when||'—')+'</div><div class="mt-1 flex items-center justify-between gap-2"><span class="text-[10px] text-gray-400">'+(target?(open?'LIVE CLOSING COUNTDOWN':'LIVE OPENING COUNTDOWN'):'LIVE STATUS')+'</span><strong class="global-market-countdown font-mono font-black" style="color:var(--accent)" '+(target?'data-market-open-countdown="'+target.toISOString()+'"':'')+'>'+(target?countdown:(open?'OPEN':'CLOSED'))+'</strong></div>'+(isHoliday?'<div class="mt-2 text-[9px] text-amber-200">'+(isEarly?'Early close scheduled':'Official holiday schedule')+'</div>':'')+'</div>';
+        const stateClass=open?(isEarly?'status-early':'status-closed'):'status-closed';
+        const reason=isHoliday?(open?'WHY: Official Exness holiday schedule · '+(isEarly?'early close':'scheduled market change'):'WHY: Official Exness holiday closure'):(ev?.closureType==='WEEKEND CLOSING'||ev?.reason==='WEEKEND'?'WHY: Weekend market break':c.key==='XAUUSD'?'WHY: Daily maintenance / weekend schedule':c.key==='EURUSD'?'WHY: Weekly Forex trading schedule':'WHY: US index trading schedule');
+        const reasonIcon=isHoliday?'🎄':(ev?.closureType==='WEEKEND CLOSING'||ev?.reason==='WEEKEND'?'📅':'◷');
+        return '<div class="global-market-card '+stateClass+' rounded-xl border bg-[#090912] p-4 sm:p-5 min-w-0 transition-all duration-500"><div class="flex items-center justify-between gap-2"><span class="text-[11px] font-black tracking-wider text-white">'+c.title+'</span><span class="global-market-status">'+status+'</span></div><div class="mt-1 text-[10px] text-gray-500">'+c.symbols+'</div><div class="mt-3 text-[11px] font-extrabold tracking-wider" style="color:var(--accent)">'+title+'</div><div class="mt-1 text-lg font-black text-white">'+(when||'—')+'</div><div class="mt-1 flex items-center justify-between gap-2"><span class="text-[10px] text-gray-400">'+(target?(open?'LIVE CLOSING COUNTDOWN':'LIVE OPENING COUNTDOWN'):'LIVE STATUS')+'</span><strong class="global-market-countdown font-mono font-black" style="color:var(--accent)" '+(target?'data-market-open-countdown="'+target.toISOString()+'"':'')+'>'+(target?countdown:(open?'OPEN':'CLOSED'))+'</strong></div><div class="mt-3 rounded-lg border border-white/10 bg-white/[.035] px-3 py-2 text-[10px] font-semibold text-gray-300 animate-pulse">'+reasonIcon+' '+reason+'</div></div>';
       }).join('');
     }
 
@@ -1908,7 +1910,14 @@
         const target = Date.parse(el.dataset.holidayCountdown);
         const diff = target - Date.now();
         if (!Number.isFinite(diff)) { el.textContent = 'Time unavailable'; return; }
-        if (diff <= 0) { el.textContent = 'HOLIDAY STARTED · NEXT DATE SYNCING'; return; }
+        if (diff <= 0) {
+          el.textContent = 'UPDATING NEXT MARKET CHANGE…';
+          if (!el.dataset.expiredHandled) {
+            el.dataset.expiredHandled = '1';
+            renderHolidayAlerts();
+          }
+          return;
+        }
         const total = Math.floor(diff / 1000);
         const days = Math.floor(total / 86400);
         const hours = Math.floor((total % 86400) / 3600);
@@ -1973,7 +1982,16 @@
             const [y,mo,d]=date.split('-').map(Number);
             return new Date(Date.UTC(y,mo-1,d,Number(m[1]),Number(m[2]),Number(m[3]||0)));
           }).filter(at=>at&&Number.isFinite(at.getTime())&&at>now).sort((a,b)=>a-b);
-          return times.length?{date,name:'Exness Instrument Schedule',exchange:null,exness:trackedExnessChanges.filter(item=>item.date===date),at:times[0]}:null;
+          if(!times.length)return null;
+          const at=times[0];
+          const nextRows=rows.filter(item=>{
+            const m=String(item.timeUtc).match(/\b(\d{1,2}):(\d{2})(?::(\d{2}))?/);
+            if(!m)return false;
+            const [y,mo,d]=date.split('-').map(Number);
+            const eventAt=new Date(Date.UTC(y,mo-1,d,Number(m[1]),Number(m[2]),Number(m[3]||0)));
+            return Math.abs(eventAt.getTime()-at.getTime())<1000;
+          });
+          return {date,name:'Exness Instrument Schedule',exchange:null,exness:trackedExnessChanges.filter(item=>item.date===date),nextRows,at};
         }).filter(Boolean)
       ].filter(item=>item.at>now).sort((a,b)=>a.at-b.at);
       const nextHoliday = holidayCandidates[0] || null;
@@ -1999,7 +2017,7 @@
           if(/\bUS30\b|\bUSTEC\b/i.test(value))return 'US MARKET · USTEC / US30';
           return 'UNMAPPED INSTRUMENT';
         };
-        const exRows = nextHoliday.exness.length ? nextHoliday.exness.map(item => {
+        const exRows = nextHoliday.nextRows.length ? nextHoliday.nextRows.map(item => {
           const label = groupFor(item.instrument||'');
           const when = formatExnessUtcTimePkt(item.date,item.timeUtc)||'Time pending';
           const action = item.action==='CLOSE'?'CLOSE':'REOPEN';
@@ -2011,7 +2029,7 @@
         const forexStatus=forexRows.length?forexRows.map(item=>item.action+' '+(item.timeUtc||'time pending')+' UTC') .join(' · '):'No Forex-specific Exness change published for this date';
         const metalsStatus=metalsRows.length?metalsRows.map(item=>item.action+' '+(item.timeUtc||'time pending')+' UTC').join(' · '):'No Metals-specific Exness change published for this date';
         const indexStatus=indexRows.length?indexRows.map(item=>item.action+' '+(item.timeUtc||'time pending')+' UTC').join(' · '):'No USTEC / US30-specific Exness change published for this date';
-        holidayCountdownMarkup = '<div class="holiday-countdown-panel mb-3 rounded-xl border border-white/10 p-3 sm:p-4"><div class="flex items-center justify-between gap-2"><div><div class="market-status-kicker">NEXT MARKET HOLIDAY CHANGE</div><div class="mt-1 text-sm font-black text-white">'+escapeHolidayText(nextHoliday.name)+'</div><div class="text-[10px] text-gray-400">'+formatPkt(nextHoliday.at)+'</div></div><span class="rounded-full border border-white/10 px-2 py-1 text-[9px] font-extrabold accent-text">LIVE</span></div><div class="mt-3 rounded-lg bg-black/25 px-3 py-2"><div class="text-[9px] font-bold tracking-widest text-gray-500">NEXT CHANGE IN</div><div class="mt-1 font-mono text-lg sm:text-xl font-black accent-text tabular-nums" data-holiday-countdown="'+holidayStart.toISOString()+'">Calculating…</div></div><div class="mt-2 text-[9px] font-extrabold tracking-widest text-gray-500">MARKET CHANGES</div>'+exRows+'</div>';
+        holidayCountdownMarkup = '<div class="holiday-countdown-panel mb-3 rounded-xl border border-white/10 p-3 sm:p-4"><div class="flex items-center justify-between gap-2"><div><div class="market-status-kicker">NEXT SCHEDULED MARKET CHANGE</div><div class="mt-1 text-sm font-black text-white">'+escapeHolidayText(nextHoliday.nextRows.some(item=>item.action==='CLOSE')?'HOLIDAY / EARLY CLOSE':'MARKET REOPEN')+'</div><div class="text-[10px] text-gray-400">'+formatPkt(nextHoliday.at)+'</div></div><span class="rounded-full border border-white/10 px-2 py-1 text-[9px] font-extrabold accent-text">LIVE</span></div><div class="mt-3 rounded-lg bg-black/25 px-3 py-2"><div class="text-[9px] font-bold tracking-widest text-gray-500">NEXT CHANGE IN</div><div class="mt-1 font-mono text-lg sm:text-xl font-black accent-text tabular-nums" data-holiday-countdown="'+holidayStart.toISOString()+'">Calculating…</div></div><div class="mt-2 text-[9px] font-extrabold tracking-widest text-gray-500">AFFECTED MARKETS</div>'+exRows+'</div>';
       } else {
         holidayCountdownMarkup = '<div class="holiday-countdown-panel mb-3 rounded-xl border border-white/10 p-3"><div class="market-status-kicker">UPCOMING MARKET HOLIDAY</div><div class="mt-1 text-xs font-bold text-gray-300">No future holiday date currently returned by official sources.</div><div class="mt-1 text-[9px] text-gray-500">Automatic source refresh remains active.</div></div>';
       }
