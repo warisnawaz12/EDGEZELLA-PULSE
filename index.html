@@ -1715,7 +1715,11 @@
       const past=events.filter(item=>item.at<=now);
       const future=events.filter(item=>item.at>now);
       const next=future[0];
-      if(!next)return null;
+      if(!next){
+        const last=past[past.length-1];
+        if(last&&last.action==='CLOSE')return {isOpen:false,label:'OFFICIAL HOLIDAY CLOSE IN EFFECT',target:null,status:'HOLIDAY CLOSED',closureType:'EXNESS PUBLISHED CLOSURE',holidayName:'Exness published instrument schedule',detail:'Official Exness close time has passed. The next reopening time is not present in the published feed yet, so no reopening countdown is guessed.'};
+        return null;
+      }
       const isOpen=past.length?past[past.length-1].action==='OPEN':next.action==='CLOSE';
       const close=next.action==='CLOSE';
       const isEarly=close;
