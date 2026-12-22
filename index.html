@@ -1983,17 +1983,35 @@
       const holidayBreakdown = next ? '<div class="holiday-breakdown mt-3"><div class="market-status-kicker mb-1">MARKET-BY-MARKET · LIVE OFFICIAL FEED</div><div class="mt-1 mb-2 text-[9px] text-gray-500">'+('Each instrument displays its own next published Exness schedule change')+'</div><div class="holiday-market-row"><span class="text-gray-200">NYSE / Nasdaq cash equities</span><span class="holiday-market-status '+(next.status==='EARLY CLOSE'?'holiday-status-early':'holiday-status-closed')+'">'+(next.status==='EARLY CLOSE'?'EARLY CLOSE · '+(next.closeEt || '1:00 PM ET')+' · '+formatPkt(zonedWallToUtc(Number(next.date.slice(0,4)),Number(next.date.slice(5,7)),Number(next.date.slice(8,10)),13,0,'America/New_York')):'CLOSED ALL DAY')+'</span></div>'+exnessMarketRows+'<div class="mt-2 text-[9px] leading-relaxed text-gray-500">Exness timings are read from its official holiday notice and shown in source UTC plus converted PKT. Missing instrument rows remain awaiting confirmation; no estimated close times are used.</div><div class="mt-2 flex flex-wrap gap-3 text-[9px]"><a class="text-sky-300 underline" href="https://get.exness.help/hc/en-us/articles/17923046759836-Holiday-trading-hours" target="_blank" rel="noopener">Exness official schedule</a><a class="text-sky-300 underline" href="https://www.nasdaq.com/market-activity/stock-market-holiday-schedule" target="_blank" rel="noopener">Nasdaq official calendar</a></div></div>' : '';
       const card = document.getElementById('holiday-alert-card');
       const pktParts = getZonedParts(now,'Asia/Karachi');
+      const exnessDates = [...new Set(EXNESS_HOLIDAY_CHANGES.map(item=>item.date).filter(Boolean))];
       const holidayCandidates = [
-        ...US_EQUITY_HOLIDAYS.filter(item => item.date >= pktParts.iso).map(item => ({date:item.date,name:item.name,exchange:item,exness:[]})),
-        ...[...new Set(EXNESS_HOLIDAY_CHANGES.map(item => item.date).filter(date => date >= pktParts.iso))].map(date => ({date,name:'Exness Instrument Holiday Schedule',exchange:null,exness:EXNESS_HOLIDAY_CHANGES.filter(item => item.date === date)}))
-      ].sort((a,b)=>a.date.localeCompare(b.date));
+        ...US_EQUITY_HOLIDAYS.map(item => {
+          const [y,m,d]=item.date.split('-').map(Number);
+          let hour=9,minute=30;
+          if(item.status==='EARLY CLOSE'&&item.closeEt){
+            const parts=item.closeEt.split(' '),hm=parts[0].split(':').map(Number);
+            hour=hm[0]%12+(parts[1]==='PM'?12:0);minute=hm[1];
+          }
+          const at=zonedWallToUtc(y,m,d,hour,minute,'America/New_York');
+          return {date:item.date,name:item.name,exchange:item,exness:EXNESS_HOLIDAY_CHANGES.filter(row=>row.date===item.date),at};
+        }),
+        ...exnessDates.map(date=>{
+          const rows=EXNESS_HOLIDAY_CHANGES.filter(item=>item.date===date&&item.timeUtc);
+          const times=rows.map(item=>{
+            const m=String(item.timeUtc).match(/\b(\d{1,2}):(\d{2})(?::(\d{2}))?/);
+            if(!m)return null;
+            const [y,mo,d]=date.split('-').map(Number);
+            return new Date(Date.UTC(y,mo-1,d,Number(m[1]),Number(m[2]),Number(m[3]||0)));
+          }).filter(at=>at&&Number.isFinite(at.getTime())&&at>now).sort((a,b)=>a-b);
+          return times.length?{date,name:'Exness Instrument Schedule',exchange:US_EQUITY_HOLIDAYS.find(item=>item.date===date)||null,exness:EXNESS_HOLIDAY_CHANGES.filter(item=>item.date===date),at:times[0]}:null;
+        }).filter(Boolean)
+      ].filter(item=>item.at>now).sort((a,b)=>a.at-b.at);
       const nextHoliday = holidayCandidates[0] || null;
       let holidayCountdownMarkup = '';
       if (nextHoliday) {
-        const [hy,hm,hd] = nextHoliday.date.split('-').map(Number);
-        const holidayStart = zonedWallToUtc(hy,hm,hd,0,0,'Asia/Karachi');
+        const holidayStart = nextHoliday.at;
         const exchange = nextHoliday.exchange;
-        const exchangeStatus = exchange ? (exchange.status === 'EARLY CLOSE' ? 'US cash equities · EARLY CLOSE at '+(exchange.closeEt || 'published exchange time') : 'NYSE / Nasdaq · FULL DAY CLOSED') : 'US exchange schedule · No matching holiday notice';
+        const exchangeStatus = exchange ? (exchange.status === 'EARLY CLOSE' ? 'US cash equities · EARLY CLOSE at '+(exchange.closeEt || 'published exchange time') : 'NYSE / Nasdaq · FULL DAY CLOSED') : 'No US cash-equity holiday published for this date';
         const cryptoStatus = 'BTC / ETH · Normally OPEN 24/7';
         const groupFor = instrument => {
           const value=String(instrument||'');
@@ -2016,7 +2034,7 @@
         const forexStatus=forexRows.length?forexRows.map(item=>item.action+' '+(item.timeUtc||'time pending')+' UTC') .join(' · '):'No Forex-specific Exness change published for this date';
         const metalsStatus=metalsRows.length?metalsRows.map(item=>item.action+' '+(item.timeUtc||'time pending')+' UTC').join(' · '):'No Metals-specific Exness change published for this date';
         const indexStatus=indexRows.length?indexRows.map(item=>item.action+' '+(item.timeUtc||'time pending')+' UTC').join(' · '):'No USTEC / US30-specific Exness change published for this date';
-        holidayCountdownMarkup = '<div class="holiday-countdown-panel mb-3 rounded-xl border border-white/10 p-3 sm:p-4"><div class="flex items-center justify-between gap-2"><div><div class="market-status-kicker">NEXT UPCOMING MARKET SCHEDULE</div><div class="mt-1 text-sm font-black text-white">'+escapeHolidayText(nextHoliday.name)+'</div><div class="text-[10px] text-gray-400">'+nextHoliday.date+' · PKT</div></div><span class="rounded-full border border-white/10 px-2 py-1 text-[9px] font-extrabold accent-text">AUTO TRACKING</span></div><div class="mt-3 rounded-lg bg-black/25 px-3 py-2"><div class="text-[9px] font-bold tracking-widest text-gray-500">SCHEDULE DATE STARTS IN</div><div class="mt-1 font-mono text-lg sm:text-xl font-black accent-text tabular-nums" data-holiday-countdown="'+holidayStart.toISOString()+'">Calculating…</div></div><div class="mt-3 text-[9px] font-extrabold tracking-widest text-gray-500">MARKET STATUS BREAKDOWN</div><div class="holiday-countdown-row"><span>NYSE / Nasdaq cash equities</span><strong>'+escapeHolidayText(exchangeStatus)+'</strong></div><div class="holiday-countdown-row"><span>FOREX PAIRS</span><strong>'+escapeHolidayText(forexStatus)+'</strong></div><div class="holiday-countdown-row"><span>METALS · GOLD / SILVER</span><strong>'+escapeHolidayText(metalsStatus)+'</strong></div><div class="holiday-countdown-row"><span>USTEC / US30 CFDs</span><strong>'+escapeHolidayText(indexStatus)+'</strong></div><div class="holiday-countdown-row"><span>BTC / ETH</span><strong>'+cryptoStatus+'</strong></div>'+exRows+'<div class="mt-2 text-[9px] leading-relaxed text-gray-500">Only published official timings are shown. A missing broker instrument schedule is marked unconfirmed, never guessed. After this date passes, the next upcoming holiday is selected automatically.</div></div>';
+        holidayCountdownMarkup = '<div class="holiday-countdown-panel mb-3 rounded-xl border border-white/10 p-3 sm:p-4"><div class="flex items-center justify-between gap-2"><div><div class="market-status-kicker">NEXT SCHEDULED MARKET CHANGE</div><div class="mt-1 text-sm font-black text-white">'+escapeHolidayText(nextHoliday.name)+'</div><div class="text-[10px] text-gray-400">'+formatPkt(nextHoliday.at)+' · PKT</div></div><span class="rounded-full border border-white/10 px-2 py-1 text-[9px] font-extrabold accent-text">AUTO TRACKING</span></div><div class="mt-3 rounded-lg bg-black/25 px-3 py-2"><div class="text-[9px] font-bold tracking-widest text-gray-500">NEXT MARKET CHANGE IN</div><div class="mt-1 font-mono text-lg sm:text-xl font-black accent-text tabular-nums" data-holiday-countdown="'+holidayStart.toISOString()+'">Calculating…</div></div><div class="mt-3 text-[9px] font-extrabold tracking-widest text-gray-500">MARKET STATUS BREAKDOWN</div><div class="holiday-countdown-row"><span>NYSE / Nasdaq cash equities</span><strong>'+escapeHolidayText(exchangeStatus)+'</strong></div><div class="holiday-countdown-row"><span>FOREX PAIRS</span><strong>'+escapeHolidayText(forexStatus)+'</strong></div><div class="holiday-countdown-row"><span>METALS · GOLD / SILVER</span><strong>'+escapeHolidayText(metalsStatus)+'</strong></div><div class="holiday-countdown-row"><span>USTEC / US30 CFDs</span><strong>'+escapeHolidayText(indexStatus)+'</strong></div><div class="holiday-countdown-row"><span>BTC / ETH</span><strong>'+cryptoStatus+'</strong></div>'+exRows+'<div class="mt-2 text-[9px] leading-relaxed text-gray-500">Only published official timings are shown. A missing broker instrument schedule is marked unconfirmed, never guessed. After this date passes, the next upcoming holiday is selected automatically.</div></div>';
       } else {
         holidayCountdownMarkup = '<div class="holiday-countdown-panel mb-3 rounded-xl border border-white/10 p-3"><div class="market-status-kicker">UPCOMING MARKET HOLIDAY</div><div class="mt-1 text-xs font-bold text-gray-300">No future holiday date currently returned by official sources.</div><div class="mt-1 text-[9px] text-gray-500">Automatic source refresh remains active.</div></div>';
       }
